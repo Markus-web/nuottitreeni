@@ -41,7 +41,7 @@ Device notes and troubleshooting: [docs/devices.md](docs/devices.md). If your ke
 
 The button copies this repository to your GitHub or GitLab account, creates a Worker and a D1 database (for sync codes) and deploys the site. The free Workers plan is enough: pages and files are served as static assets and only `/api/*` runs the Worker.
 
-After the first deploy, set `OPERATOR_NAME` and `OPERATOR_CONTACT` (shown on the privacy page) in the Worker settings. A copy is hidden from search engines until you set `NT_SITE_URL` and `NT_INDEXABLE=1` as build variables. Everything is explained in [docs/self-hosting.md](docs/self-hosting.md) and [docs/configuration.md](docs/configuration.md).
+After the first deploy, set `OPERATOR_NAME` and `OPERATOR_CONTACT` (shown on the privacy page) under `vars` in `wrangler.jsonc` in your new repository. A copy is hidden from search engines until you set `NT_SITE_URL` and `NT_INDEXABLE=1` as build variables. Everything is explained in [docs/self-hosting.md](docs/self-hosting.md) and [docs/configuration.md](docs/configuration.md).
 
 Sync codes work only on the instance that created them. Moving between instances: export your progress in Settings and import it on the other site.
 

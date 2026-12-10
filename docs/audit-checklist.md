@@ -10,7 +10,7 @@ For maintainers and AI agents before a release, or whenever you want to know whe
 | Build and size budgets | `npm run build` | No budget error; the report names the largest page script (`maxPageJs`) |
 | Everything CI runs | `npm run check:fresh`: `npm audit` and `npm run check` in a fresh copy of the tracked and new files (`scripts/check-fresh.mjs`), so local files cannot hide a problem | Exit 0 |
 | Browser flows and the WCAG 2.2 AAA matrix | `node tests/browser/run.mjs --only flows,aaa` | All `ok`. While fixing, `--grep <text>` runs only matching flows and pages |
-| SEO, Lighthouse, deploy-button template | `node tests/browser/run.mjs --only seo,lighthouse,template` | All `ok`, Lighthouse 100 in every category |
+| SEO, Lighthouse, deploy-button template | `node tests/browser/run.mjs --only seo,lighthouse,template` | All `ok`: Lighthouse Performance at least 95, the other categories 100 ([testing.md](testing.md#3-browser-suite-npm-run-testbrowser)) |
 | Dependencies | `npm audit` and `npm --prefix tests/browser audit` | 0 vulnerabilities; new versions at least 14 days old unless they fix an advisory ([release.md](release.md#dependency-updates)) |
 | Shell scripts | `npx shellcheck scripts/*.sh` | No warnings |
 

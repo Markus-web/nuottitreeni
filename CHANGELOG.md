@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Security
+
+- Wrangler 4.171.1 (development dependency) and `ws` 8.23.2 in the browser tests, for the high-severity `ws` advisory GHSA-37g9-w4hg-h9qr. No change to the app.
+
 ## [1.3.0] - 2026-11-04
 
 New practice modes and piece tools, with ideas from three other piano trainers: sightread (GPL-3.0), Synthesia (commercial) and Midiano. Only ideas were taken. Everything is written from scratch for this MIT project, with its own tests ([decision 0012](docs/decisions/0012-features-from-other-trainers.md)). Two audit findings are fixed as well.

@@ -93,7 +93,7 @@ The Bluetooth LE MIDI, USB vendor-mode and microphone inputs, key lights and con
 
 ## Related decisions
 
-[docs/decisions/](docs/decisions/README.md): browser only, sync codes per instance, static assets first, notation engines, input adapters, licences and assets, search defaults for copies, microphone input, piece practice aids, hosting without Cloudflare, stable main through pull requests.
+[docs/decisions/](docs/decisions/README.md): browser only, sync codes per instance, static assets first, notation engines, input adapters, licences and assets, search defaults for copies, microphone input, piece practice aids, hosting without Cloudflare, stable main through pull requests, features from other trainers (ideas only).
 
 ## Alternatives
 

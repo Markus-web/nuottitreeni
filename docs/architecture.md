@@ -38,7 +38,7 @@ Page entry points: `practice.js` runs the lesson drills, free practice and phras
 
 | Module | Role |
 |---|---|
-| `core/input/hub.js` | One event stream (`note`, `pedal`, `status`) from all inputs; applies per-device settings (channel, octave, transpose, velocity curve) |
+| `core/input/hub.js` | One event stream (`note`, `pedal`, `control`, `status`, `message`) from all inputs; applies per-device settings (channel, octave, transpose, velocity curve) |
 | `core/input/adapters.js` | Web MIDI, Bluetooth LE MIDI (Web Bluetooth) and USB vendor mode (WebUSB) |
 | `core/input/mic.js`, `core/pitch.js` | Microphone input: pitch detection (YIN) and a note tracker; pauses while the app plays sound |
 | `core/input/parse.js` | Pure parsers for MIDI bytes, BLE-MIDI packets and USB-MIDI packets; the computer-keyboard map |

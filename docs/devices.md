@@ -45,7 +45,7 @@ The Devices page builds a link to the stream view: a keyboard strip that lights 
 ## Troubleshooting
 
 - **Nothing happens.** Is the keyboard on and the cable a data cable? Press **Connect instrument** at the top of the page (or **Connect MIDI device** on the Devices page) and allow MIDI when the browser asks. If you blocked it once, allow MIDI in the site settings (the lock or tune icon in the address bar). The MIDI monitor on the Devices page shows whether anything arrives.
-- **Double sound or no sound.** If the keyboard has speakers, turn off "sound for incoming notes" in Settings, or mute the keyboard's own sound with Local Control off. If the keyboard is silent, check its volume, the headphone socket and Local Control.
+- **Double sound or no sound.** If the keyboard has speakers, turn off "Also play sound for notes coming from the instrument" in Settings, or mute the keyboard's own sound with Local Control off. If the keyboard is silent, check its volume, the headphone socket and Local Control.
 - **Delay.** Use a USB cable rather than Bluetooth, and wired headphones or speakers: Bluetooth audio often adds 150 ms or more. The delay check on the Devices page measures how quickly messages reach the browser.
 - **"Access denied" or "already in use" with the USB connection.** The operating system's MIDI driver already holds the keyboard (always on Linux, and on Windows with the maker's driver). That is good news: use **Connect MIDI device** (Web MIDI) instead. The experimental USB connection is only for systems where no driver takes the keyboard.
 - **Firefox.** It asks you to add a site permission add-on the first time. That is how Firefox grants MIDI access.
@@ -59,7 +59,7 @@ Tips: one note at a time, a quiet room, the device near the instrument. A note m
 
 ## Sound on the instrument (MIDI output)
 
-When an output is chosen on the Devices page ("Output, sound to the instrument"), the app's own playback goes there too: Listen on a piece, the other hand in play-along, and the note in the ear drill. Your own playing is never sent back. If you hear everything twice, turn off the app's piano sound in Settings or use only one of them.
+When an output is chosen under "Output (sound to the instrument)" on the Devices page, the app's own playback goes there too: Listen on a piece, the other hand in play-along, and the note in the ear drill. Your own playing is never sent back. If you hear everything twice, turn off the app's piano sound in Settings or use only one of them.
 
 ## Control keys
 
