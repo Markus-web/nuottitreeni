@@ -41,7 +41,7 @@ Laitekohtaiset ohjeet ja vianetsintä: [docs/devices.md](docs/devices.md) (engla
 
 Painike kopioi tämän repositorion GitHub- tai GitLab-tilillesi, luo Workerin ja D1-tietokannan (synkronointikoodeja varten) ja julkaisee sivuston. Workersin ilmainen paketti riittää: sivut ja tiedostot jaetaan staattisina ja vain `/api/*` käynnistää Workerin.
 
-Aseta ensimmäisen julkaisun jälkeen Workerin asetuksiin `OPERATOR_NAME` ja `OPERATOR_CONTACT` (näkyvät tietosuojasivulla). Kopio on piilotettu hakukoneilta, kunnes asetat käännösmuuttujat `NT_SITE_URL` ja `NT_INDEXABLE=1`. Kaikki asetukset: [docs/self-hosting.md](docs/self-hosting.md) ja [docs/configuration.md](docs/configuration.md).
+Aseta ensimmäisen julkaisun jälkeen `OPERATOR_NAME` ja `OPERATOR_CONTACT` (näkyvät tietosuojasivulla) uuden repositoriosi tiedostoon `wrangler.jsonc` kohtaan `vars`. Kopio on piilotettu hakukoneilta, kunnes asetat käännösmuuttujat `NT_SITE_URL` ja `NT_INDEXABLE=1`. Kaikki asetukset: [docs/self-hosting.md](docs/self-hosting.md) ja [docs/configuration.md](docs/configuration.md).
 
 Synkronointikoodi toimii vain siinä palvelussa, jossa se luotiin. Palvelusta toiseen siirrytään viemällä edistyminen tiedostoksi asetuksista ja tuomalla se toisessa palvelussa.
 

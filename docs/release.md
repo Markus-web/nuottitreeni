@@ -15,7 +15,7 @@ Self-hosters follow the steps in [self-hosting.md](self-hosting.md#updating).
 
 ## Dependency updates
 
-New releases of dependencies are taken only when they are at least 14 days old (Dependabot has a 14-day cooldown), so a broken or compromised release has time to be noticed upstream. The exception is a release that fixes a known security advisory in a version we use: then the fixed version is taken at once (Dependabot security updates skip the cooldown too). Example: Wrangler 4.153.0 was taken 8 days after release because every earlier 4.x pulls in an `undici` with high-severity advisories. Check with `npm audit` and `npm --prefix tests/browser audit`; both must report 0 vulnerabilities before a release.
+New releases of dependencies are taken only when they are at least 14 days old (Dependabot has a 14-day cooldown), so a broken or compromised release has time to be noticed upstream. The exception is a release that fixes a known security advisory in a version we use: then the fixed version is taken at once (Dependabot security updates skip the cooldown too). Example: Wrangler 4.153.0 was taken 8 days after release because every earlier 4.x pulls in an `undici` with high-severity advisories. Wrangler 4.171.1 was taken 3 days after release for the same reason: earlier versions pull in a `ws` with a high-severity advisory (GHSA-37g9-w4hg-h9qr) through Miniflare. Check with `npm audit` and `npm --prefix tests/browser audit`; both must report 0 vulnerabilities before a release.
 
 ## New database migrations
 

@@ -29,7 +29,7 @@ git push
 
 ## Service worker caches
 
-Visitors who loaded the bad version keep it until the service worker sees a new one. A rollback produces a new `sw.js` build id, so their browser installs it in the background and the page offers an update. Nothing else is needed. If the bad version broke the update itself, deploy a fixed version: `sw.js` is served with `Cache-Control: no-cache`, so browsers always check it.
+Visitors who loaded the bad version keep it until the service worker sees a new one. A rollback serves the earlier `sw.js`, whose build id differs from the bad version's, so their browser installs it in the background and the page offers an update. Nothing else is needed. If the bad version broke the update itself, deploy a fixed version: `sw.js` is served with `Cache-Control: no-cache`, so browsers always check it.
 
 ## Database
 
@@ -42,7 +42,7 @@ npx wrangler d1 time-travel info nuottitreeni --timestamp <ISO time before the d
 npx wrangler d1 time-travel restore nuottitreeni --timestamp <ISO time before the deploy>
 ```
 
-A restore drops sync records written after that time; users' browsers still hold their data and resync on the next visit, so the loss heals itself for users who come back.
+A restore drops sync records written after that time. Users' browsers still hold their data, so a code that existed before that time catches up on the next sync. A code created after that time no longer exists: the browser unlinks it, and the user creates a new code.
 
 ## After a rollback
 

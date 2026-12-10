@@ -2,8 +2,8 @@
 
 The Worker serves a small JSON API under `/api/`. It is the contract between the browser app and any instance; changes are backward compatible within a major version.
 
-- Same origin only: requests with an `Origin` header from another site get `403 ORIGIN`. Requests without `Origin` (tools, tests) are allowed.
-- Request bodies must be `application/json`, at most 64 KiB.
+- `/api/sync` is same origin only: requests with an `Origin` header from another site get `403 ORIGIN`. Requests without `Origin` (tools, tests) are allowed.
+- Request bodies must be `application/json`. The progress data is at most 64 KiB, and the whole body at most 65 KiB.
 - Responses carry the security headers from `worker/headers.js` and `Cache-Control: no-store` (except `/api/config`).
 - Errors are JSON: `{ "error": true, "code": "RATE_LIMITED", "message": "..." }`.
 
@@ -11,7 +11,7 @@ The Worker serves a small JSON API under `/api/`. It is the contract between the
 
 ### `GET /api/health`
 
-`200 { "ok": true, "app": "nuottitreeni", "version": "1.0.0" }`
+`200 { "ok": true, "app": "nuottitreeni", "version": "1.3.0" }`, where `version` is the one in `package.json`.
 
 ### `GET /api/config`
 
@@ -55,11 +55,11 @@ Body: `{ "baseRev": 3, "data": <progress v1> }`. Succeeds only if the stored rev
 | 404 | `SYNC_DISABLED` | The instance has `SYNC_ENABLED=false` |
 | 405 | `METHOD` | Wrong method; `Allow` lists the right ones |
 | 409 | `REV_CONFLICT` | See `PUT` |
-| 413 | `TOO_LARGE` | Body or data over 64 KiB |
+| 413 | `TOO_LARGE` | Data over 64 KiB, or a body over 65 KiB |
 | 415 | `JSON_REQUIRED` | Body not sent as `application/json` |
 | 429 | `RATE_LIMITED` | Too many requests; `Retry-After` gives seconds |
-| 500 | `INTERNAL`, `CODE_COLLISION` | Server error |
-| 503 | `SYNC_UNAVAILABLE` | The database is not ready (migrations not applied) |
+| 500 | `INTERNAL`, `CODE_COLLISION` | Server error. A database without the migrations applied answers `INTERNAL` |
+| 503 | `SYNC_UNAVAILABLE` | The rate-limit salt could not be read or created |
 
 ## Rate limits
 

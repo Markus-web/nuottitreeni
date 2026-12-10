@@ -20,7 +20,7 @@ Lessons live in two places:
    {
    	id: "treble-c4-g4",
    	staff: "treble",                 // "treble" | "bass" | "grand" | null (key names only)
-   	modes: ["single", "row", "ear"], // which practice modes the lesson offers
+   	modes: ["single", "row", "ear", "name"], // which practice modes the lesson offers
    	range: ["C3", "B5"],             // keys drawn on the on-screen piano
    	worked: { step: "E", alter: 0, octave: 4, clef: "treble", written: null },
    	pool: () => whiteRange("C4", "G4").map(onClef("treble")),
@@ -31,7 +31,7 @@ Lessons live in two places:
 
 2. Add the texts in every locale: `lessons.<id>` with `title`, `description` (50 to 160 characters, it is also the search result text), `learn` (an array of short paragraphs) and `hint`; and `slugs.lessons.<id>` (lowercase, ASCII, hyphens).
 3. Add the id to the frozen list in `tests/unit/content.test.mjs` (the test that guards ids).
-4. Add the id to the allowed lessons for sync validation: it comes from `CATALOG_IDS` automatically, so nothing to do, but note that instances must deploy the new version before users of that lesson can sync.
+4. Sync validation needs no change: the allowed ids come from `CATALOG_IDS` automatically. Instances must deploy the new version before users of that lesson can sync.
 5. Run `npm test`, `npm run build` and look at the guide page (`npm run dev`). Run the browser flows and the AAA matrix if the page layout changed.
 
 ## A new practice mode

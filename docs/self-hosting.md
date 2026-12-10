@@ -59,7 +59,7 @@ npm ci && npm run build      # the site is now in dist/
 | Small built-in server (Node only, no other dependencies) | `npm run build && npm run serve`, then <http://localhost:8080/> | No |
 | Docker | `docker build -t nuottitreeni . && docker run --rm -p 127.0.0.1:8080:8080 nuottitreeni` | No |
 
-`npm run serve` (`scripts/serve.mjs`) applies the same security and cache headers as Cloudflare. Options: `--port`, `--host` (use `0.0.0.0` to listen on the network), `--dir`; `OPERATOR_NAME` and `OPERATOR_CONTACT` work as on Cloudflare. The Docker image takes the build variables as build arguments, for example `--build-arg NT_LOCALES=fi,en --build-arg NT_OPERATOR_NAME="Music school"`.
+`npm run serve` (`scripts/serve.mjs`) applies the same security and cache headers as Cloudflare. Options: `--port`, `--host` (use `0.0.0.0` to listen on the network), `--dir`; `OPERATOR_NAME` and `OPERATOR_CONTACT` work as on Cloudflare. The Docker image takes `NT_SITE_URL`, `NT_INDEXABLE`, `NT_LOCALES`, `NT_DEFAULT_LOCALE`, `NT_OPERATOR_NAME` and `NT_OPERATOR_CONTACT` as build arguments, for example `--build-arg NT_LOCALES=fi,en --build-arg NT_OPERATOR_NAME="Music school"`.
 
 **HTTPS on a home network.** Browsers allow MIDI keyboards, the microphone and offline use only in a secure context: `http://localhost` on the same computer is fine, but `http://192.168.x.x` from a tablet is not. Put an HTTPS reverse proxy in front of the server (for example Caddy, or Tailscale Serve for devices on your tailnet); the proxy should send `X-Forwarded-Proto: https`, so the server also sends the HTTPS-only headers.
 
