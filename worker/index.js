@@ -5,7 +5,7 @@
 // Privacy: the sync store holds practice statistics only, keyed by a SHA-256 of the code;
 // client IPs are only used as a salted daily hash for rate limits and kept 2 days.
 import pkg from "../package.json" with { type: "json" };
-import { CATALOG_IDS } from "../src/content/catalog.js";
+import { CATALOG_IDS } from "../src/content/pieces.js";
 import { byteLength, LIMITS, validateProgress } from "../src/core/progress.js";
 import { generateCode, hashCode, normalizeCode } from "../src/core/sync-code.js";
 import { SECURITY_HEADERS } from "./headers.js";

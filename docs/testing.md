@@ -13,6 +13,8 @@ Three layers, from fast to thorough. CI (`.github/workflows/ci.yml`) runs all of
 | `tests/unit/content.test.mjs` | Lesson facts recomputed from the staff model, frozen ids, locale parity for every locale file (including the step counts of the "How to practise" boxes), slugs, piece bars and ranges, rhythm answers, worked-example notes that belong to their lesson |
 | `tests/unit/timing.test.mjs` | Timing judgment (on time, early, late, missed, wrong, longest streak) and the piece score |
 | `tests/unit/phrases.test.mjs` | 800 generated phrases: range, moves per level, two full bars, key note at both ends, key signature, the note pool |
+| `tests/unit/plan.test.mjs` | Today's practice and the review pool: order, what counts as done, the next lesson, phrase level and piece |
+| `tests/unit/smf-meta.test.mjs`, `tests/unit/midi-score.test.mjs` | Time signatures, key signatures and tempo of MIDI files; bars, note values and hands on the drawn score |
 | `tests/unit/transpose.test.mjs` | Every piece in every offered key: the same interval for every note, the key signature kept, no double sharps or flats, the readable direction |
 | `tests/unit/chords.test.mjs` | Every interval, every triad in every inversion on several roots, seventh chords, unknown sets, text in every locale |
 | `tests/unit/keyboard-layout.test.mjs` | Keyboard sizes (each covers its number of keys), the known DGX-205/203 size, playable range with octave shift and transpose |

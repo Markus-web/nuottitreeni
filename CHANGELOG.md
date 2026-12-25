@@ -4,6 +4,45 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-25
+
+### Added
+
+- Seven Christmas songs, each with a bass line of our own: From Heaven Above (Enkeli taivaan lausui näin), Beautiful Savior (Toivioretkellä, Maa on niin kaunis), No onkos tullut kesä, Porsaita äidin oomme kaikki, Joulupuu on rakennettu, Heinillä härkien kaukalon and O Sanctissima (Oi sä riemuisa). The tunes are traditional or from 1539. New piece ids `enkeli-taivaan`, `toivioretkella`, `no-onkos-tullut-kesa`, `porsaita-aidin`, `joulupuu`, `heinilla-harkien` and `oi-sa-riemuisa`.
+
+### Changed
+
+- The page of a folk tune names its origin in the language of the page, instead of an English composer line.
+- Pages load less script: each page gets only the piece notes it needs. The pieces moved from `src/content/catalog.js` to `src/content/pieces.js`.
+
+## [1.4.0] - 2026-12-25
+
+Easier for beginners and on phones: the exercise and the keys come first on every screen, the home page says what to practise today, and there are new lessons and calmer pieces ([decision 0013](docs/decisions/0013-practice-first-and-daily-plan.md)).
+
+### Added
+
+- **Today's practice** on the home page once you have practised something: a review, the next lesson, a phrase round and a piece, with a mark on what you have done today. A first visit still shows the three steps.
+- **Review** (`/kertaus/`, `/en/review/`): a drill of the notes you have practised, weakest first. New lesson id `review`.
+- **Three lessons**, with new ids:
+  - Landmark notes (`landmarks`): five notes to know by heart and to read the others from.
+  - Intervals (`intervals`): see the distance between two notes, play both or name it.
+  - First chords (`triads`): major and minor triads on the staff, played together or named.
+- **Five pieces**: Silent Night, the Largo from Dvořák's New World Symphony, and three calm originals written for this app: Morning Meadow, Quiet Snowfall and Lantern in the Cave.
+- **Several fingers at once** on the on-screen keys, so chords can be played on a phone or tablet.
+
+### Changed
+
+- Practice and piece pages show the exercise, its buttons and the keys first. The help box, options, printing and history come after them.
+- While a piece runs, small screens show the line being played and the next one, with two bars on a line.
+- The phone header is lower, and the on-screen piano shows only the keys that the exercise needs. Phones held sideways have their own layout.
+- **MIDI files** open with real bars, note values, time signature, key signature and tempo. Earlier every note was shown without rhythm.
+- The button to lesson 1 is at the top of the home page on a first visit.
+
+### Fixed
+
+- Scores with a bass line: the second of two beamed eighth notes had lost its stem, and the first had a flag instead of a beam.
+- The current half or whole note keeps its open head. It was filled and looked like a quarter note.
+
 ### Security
 
 - Wrangler 4.171.1 (development dependency) and `ws` 8.23.2 in the browser tests, for the high-severity `ws` advisory GHSA-37g9-w4hg-h9qr. No change to the app.

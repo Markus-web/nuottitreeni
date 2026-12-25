@@ -28,10 +28,11 @@ Each page embeds a small JSON block (`#nt-config`) with the page key, locale, as
 
 `src/pages/theme-init.js` runs before the first paint and sets the chosen theme, the colour mode and the black-key names (`data-theme`, `data-note-colors="names|hands|fingers"`, `data-black-names` on `<html>`), so nothing flashes. It also starts the page's module script after the first paint (see the build section above).
 
-Page entry points: `practice.js` runs the lesson drills, free practice and phrase training (a phrase lesson is a row-mode drill whose rows are generated phrases); `explore.js` is the note explorer; `speed.js` speed reading; `piece.js` built-in and imported pieces; `fullscreen.js` the full-screen button that practice pages share.
+Page entry points: `practice.js` runs the lesson drills, free practice and phrase training (a phrase lesson is a row-mode drill whose rows are generated phrases), the review and the interval and chord drills; `explore.js` is the note explorer; `speed.js` speed reading; `piece.js` built-in and imported pieces; `fullscreen.js` the full-screen button that practice pages share.
 
 ### Layout and colour
 
+- Practice and piece pages: heading, buttons, exercise and keys first, then help, options and history ([decision 0013](decisions/0013-practice-first-and-daily-plan.md)). `theme-init.js` sets `data-returning` before the first paint, so the home page shows either the first steps or today's practice without a jump.
 - Header: the brand, four main links (lessons, pieces, practice log, settings), the language link, and the device row. Everything else is in the footer, in two groups (`FOOTER` in `src/templates/layout.js`).
 - Section colours: the layout sets `data-section` on `<body>` (lessons green, rhythm blue, pieces amber, free practice violet); the home page sets it per section. They colour card top edges, section icons, step numbers and the current-page underline (`--section` in `main.css`).
 - Note colours (setting, off by default): `--n-c` ... `--n-b` on the white keys (`data-step`), the falling notes and the name buttons. The names always stay.
@@ -49,6 +50,7 @@ Page entry points: `practice.js` runs the lesson drills, free practice and phras
 | `core/falling.js` | Optional falling-notes view on a canvas above the on-screen keyboard |
 | `core/explain.js` | Staff position maths behind the miss explanations |
 | `core/phrases.js` | Phrase generator for phrase training (two bars, mostly by step, tonic to tonic, four levels) |
+| `core/plan.js` | Today's practice on the home page and the notes of the review, from the progress and the catalog |
 | `core/chords.js` | Interval and chord names for the note explorer |
 | `core/transpose.js` | Transposing built-in pieces (circle of fifths; the direction with fewer ledger lines) |
 | `core/timing.js` | Timing judgment (on time, early, late, missed) for rhythm tap and tempo mode, and the 0-100 piece score |
@@ -61,6 +63,7 @@ Page entry points: `practice.js` runs the lesson drills, free practice and phras
 | `core/recorder.js` | Automatic MIDI recordings with idle detection |
 | `core/sync.js`, `core/sync-code.js` | Sync client (merge and retry on conflict) and code format |
 | `core/score.js` | Loads OpenSheetMusicDisplay only for imported MusicXML and MXL files |
+| `core/midi-score.js` | Turns a parsed MIDI file into bars and note values for the staff; loaded only when a MIDI file is opened |
 | `core/smf.js`, `core/zip.js` | Standard MIDI File reader and writer, store-only ZIP writer |
 
 Built-in pieces are drawn with the own staff renderer (`renderSystems` in `src/templates/pages.js` at build time, `src/pages/piece.js` in the browser), on a grand staff when the piece has a bass line: a bass note rides on the melody item that starts on the same beat and keeps its own note value (`systems()` and `pieceSteps()` in `src/core/notation.js`). OpenSheetMusicDisplay (1.4 MB, about 360 KB compressed) and the MIDI reader load only when the user opens their own file; falling notes and the transposer load only when they are used, which keeps the piece page under its 40 KB script budget.

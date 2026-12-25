@@ -61,7 +61,9 @@ export function encodeSmf(events, startMs = 0, trackName = "Nuottitreeni") {
 export class SmfError extends Error {}
 
 /**
- * Parse an SMF. Returns { format, ppq, tracks: [{ name, notes: [{ tick, dur, midi, vel, ch }] }], tempos: [{ tick, us }] }.
+ * Parse an SMF. Returns { format, ppq, tracks: [{ name, notes: [{ tick, dur, midi, vel, ch }] }],
+ * tempos: [{ tick, us }], times: [{ tick, beats, unit }], keys: [{ tick, fifths }] }.
+ * Time signatures with beats 0 or a unit over 32 and key signatures outside -7..7 fifths are ignored.
  * Throws SmfError on malformed data. SMPTE timing is rejected (rare for music files).
  */
 export function parseSmf(input) {
@@ -77,6 +79,8 @@ export function parseSmf(input) {
 	let pos = 8 + dv.getUint32(4);
 	const tracks = [];
 	const tempos = [];
+	const times = [];
+	const keys = [];
 	for (let t = 0; t < ntracks && pos + 8 <= buf.length; t++) {
 		if (str(pos) !== "MTrk") throw new SmfError("missing track chunk");
 		const len = dv.getUint32(pos + 4);
@@ -108,6 +112,15 @@ export function parseSmf(input) {
 				const l = readVlq();
 				if (type === 0x03 && !track.name) track.name = new TextDecoder().decode(buf.subarray(p, p + l)).trim();
 				if (type === 0x51 && l === 3) tempos.push({ tick, us: (buf[p] << 16) | (buf[p + 1] << 8) | buf[p + 2] });
+				if (type === 0x58 && l >= 2) {
+					const beats = buf[p];
+					const unit = 2 ** buf[p + 1];
+					if (beats > 0 && unit <= 32) times.push({ tick, beats, unit });
+				}
+				if (type === 0x59 && l === 2) {
+					const fifths = buf[p] > 127 ? buf[p] - 256 : buf[p];
+					if (fifths >= -7 && fifths <= 7) keys.push({ tick, fifths });
+				}
 				p += l;
 				continue;
 			}
@@ -137,7 +150,9 @@ export function parseSmf(input) {
 		pos = end;
 	}
 	tempos.sort((a, b) => a.tick - b.tick);
-	return { format, ppq, tracks, tempos };
+	times.sort((a, b) => a.tick - b.tick);
+	keys.sort((a, b) => a.tick - b.tick);
+	return { format, ppq, tracks, tempos, times, keys };
 }
 
 /** Milliseconds for a tick, honouring the tempo map (default 120 BPM). */
@@ -165,34 +180,4 @@ export function noteRange(parsed) {
 			count++;
 		}
 	return count ? { min, max, count } : null;
-}
-
-/**
- * Practice steps for wait mode: notes that start within `groupMs` form one step.
- * Hands: with two or more note tracks, the track with the higher average pitch is the right
- * hand and the rest are left; with one track, notes at or above `split` are right.
- * Returns [{ ms, notes: [{ midi, hand }] }].
- */
-export function toSteps(parsed, { groupMs = 40, split = 60 } = {}) {
-	const noteTracks = parsed.tracks.filter((t) => t.notes.length);
-	let handOf;
-	if (noteTracks.length >= 2) {
-		const avg = noteTracks.map((t) => t.notes.reduce((a, n) => a + n.midi, 0) / t.notes.length);
-		const right = noteTracks[avg.indexOf(Math.max(...avg))];
-		handOf = (track) => (track === right ? "right" : "left");
-	} else {
-		handOf = null;
-	}
-	const all = [];
-	for (const t of noteTracks)
-		for (const n of t.notes) all.push({ ms: tickToMs(n.tick, parsed.ppq, parsed.tempos), midi: n.midi, hand: handOf ? handOf(t) : n.midi >= split ? "right" : "left" });
-	all.sort((a, b) => a.ms - b.ms || a.midi - b.midi);
-	const steps = [];
-	for (const n of all) {
-		const last = steps[steps.length - 1];
-		if (last && n.ms - last.ms <= groupMs) {
-			if (!last.notes.some((x) => x.midi === n.midi)) last.notes.push({ midi: n.midi, hand: n.hand });
-		} else steps.push({ ms: n.ms, notes: [{ midi: n.midi, hand: n.hand }] });
-	}
-	return steps;
 }

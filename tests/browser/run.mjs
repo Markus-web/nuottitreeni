@@ -11,7 +11,8 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { PIECES, PITCH_LESSONS, RHYTHM_LESSONS } from "../../src/content/catalog.js";
+import { PITCH_LESSONS, RHYTHM_LESSONS } from "../../src/content/catalog.js";
+import { PIECES } from "../../src/content/pieces.js";
 import en from "../../src/content/locales/en.js";
 import fi from "../../src/content/locales/fi.js";
 import { animations, axe, designSlop, focusRings, presentation, reflow, skipLink, structure, targets, textSpacing } from "./lib/checks.mjs";
@@ -96,6 +97,9 @@ try {
 			"/harjoitus/?l=keys&m=single",
 			"/harjoitus/?l=treble-c4-c5&m=name",
 			"/harjoitus/?l=treble-c4-c5&m=name#note-colors",
+			"/harjoitus/?l=intervals&m=single",
+			"/harjoitus/?l=triads&m=name",
+			"/kertaus/",
 			"/vapaa-harjoitus/",
 			"/fraasit/",
 			"/fraasit/?level=4",
@@ -111,6 +115,7 @@ try {
 			`/kappaleet/${fi.slugs.pieces["ukko-nooa"]}/#note-colors`,
 			`/kappaleet/${fi.slugs.pieces["ukko-nooa"]}/#finger-colors`,
 			`/kappaleet/${fi.slugs.pieces["oodi-ilolle"]}/`,
+			`/kappaleet/${fi.slugs.pieces["lyhty-luolassa"]}/`,
 			"/paivakirja/",
 			"/laitteet/",
 			"/asetukset/",

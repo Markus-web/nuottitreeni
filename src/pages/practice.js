@@ -2,15 +2,18 @@
 // (/vapaa-harjoitus/: the user picks clef, range, key signature and accidentals).
 // Only the first try of each note counts; a miss (or a hint) explains the note and waits for
 // the right answer. Answers come from any input (MIDI, microphone, keys) or, in name mode,
-// from the note-name buttons.
-import { FREE_ID, KEY_SIGS, PITCH_LESSONS, ROUND_SIZE, ROW_LENGTH, UNLOCK_PCT, freeConfig, freeLesson, freeRangeKeys, phraseLesson } from "../content/catalog.js";
+// from the note-name buttons. Interval and chord lessons (lesson.harmony) ask for several notes,
+// played together or one by one. The review page (/kertaus/) drills the player's weakest notes.
+// The exercise and the keys come first on the page; the help is below them.
+import { FREE_ID, KEY_SIGS, PITCH_LESSONS, ROUND_SIZE, ROW_LENGTH, UNLOCK_PCT, freeConfig, freeLesson, freeRangeKeys, phraseLesson, reviewLesson } from "../content/catalog.js";
 import { BEATS } from "../core/notation.js";
 import { PHRASE_LEVELS, generatePhrase } from "../core/phrases.js";
 import { keepAwake } from "../core/wake-lock.js";
 import { explainText as explain, workedExample } from "../core/worked-example.js";
 import { PianoKeyboard } from "../core/keyboard.js";
 import { octaveRange } from "../core/keyboard-layout.js";
-import { midiLabel, midiOf, noteKey, noteName, parseNoteKey, pitchClass, spellMidi } from "../core/notes.js";
+import { isBlackKey, midiLabel, midiOf, noteKey, noteName, parseNoteKey, pitchClass, spellMidi, whiteRange } from "../core/notes.js";
+import { reviewNotes } from "../core/plan.js";
 import { aggregate, recordRound } from "../core/progress.js";
 import { renderStaff } from "../core/staff.js";
 import { getDeviceId, getProgress, getSettings, saveProgress, saveSettings } from "../core/store.js";
@@ -27,21 +30,43 @@ const params = new URLSearchParams(location.search);
 const heading = $("#page-title");
 const isFree = ctx.cfg.page === "freePractice";
 const isPhrases = ctx.cfg.page === "phrases";
+const isReview = ctx.cfg.page === "review";
+// Phones and small tablets show only the keys an exercise needs, so they fit without scrolling.
+const smallScreen = matchMedia("(max-width: 60rem)");
 
 function nameOf(n) {
+	if (n.root) return t(`chords.quality.${n.quality}`, { root: noteName(n.root, 0, noteNames), rootLower: noteName(n.root, 0, noteNames).toLowerCase() });
+	if (n.notes) return t(`harmony.names.${n.answer}`);
 	return noteName(n.step, n.alter, noteNames);
 }
 
 function explainText(target) {
-	return explain(target, t, noteNames);
+	if (!target.notes) return explain(target, t, noteNames);
+	const names = target.notes.map((n) => noteName(n.step, n.alter, noteNames));
+	const [low, high] = [names[0], names[names.length - 1]];
+	if (target.root) return t("harmony.chord", { low, names: names.join(", "), name: nameOf(target) });
+	const between = whiteRange(...target.notes.map((n) => noteKey(n.step, n.alter, n.octave))).map((n) => noteName(n.step, 0, noteNames));
+	return t("harmony.interval", { low, high, names: between.join(", "), n: between.length, name: nameOf(target) });
 }
 
 if (isFree) setupFree();
 else if (isPhrases) setupPhrases();
+else if (isReview) setupReview();
 else {
 	const lesson = PITCH_LESSONS.find((l) => l.id === params.get("l"));
 	if (!lesson) root.append(el("p", { className: "notice", text: t("drill.noLesson") }), el("p", {}, el("a", { className: "standalone", href: ctx.paths.home, text: t("common.home") })));
 	else start(lesson, lesson.modes.includes(params.get("m")) ? params.get("m") : "single", root);
+}
+
+// ---- review: the weakest notes so far, in any of three modes -------------------------------
+function setupReview() {
+	const notes = reviewNotes(aggregate(getProgress()), PITCH_LESSONS);
+	if (!notes.length) {
+		root.append(el("p", { className: "notice", text: t("review.empty") }), el("p", {}, el("a", { className: "btn btn-primary", href: ctx.paths.lesson["treble-c4-g4"], icon: icons.arrowRight, text: dict.lessons["treble-c4-g4"].title })));
+		return;
+	}
+	const lesson = reviewLesson(notes);
+	start(lesson, lesson.modes.includes(params.get("m")) ? params.get("m") : "single", root);
 }
 
 // ---- free practice: settings form, then the same drill ------------------------------------
@@ -152,11 +177,12 @@ function start(lesson, mode, container) {
 	stopPrevious = () => listeners.abort();
 	const { signal } = listeners;
 	// Free practice and phrase training are drills on their own page (not a lesson guide):
-	// "free" below covers both, `lesson.phrase` tells phrases apart.
-	const free = lesson.id === FREE_ID || !!lesson.phrase;
-	const tx = lesson.phrase ? { title: t("phrases.drillTitle", { n: lesson.phrase.level }), hint: "" } : free ? { title: t("free.title"), hint: "" } : dict.lessons[lesson.id];
+	// "free" below covers them and the review, `lesson.phrase` tells phrases apart.
+	const free = lesson.id === FREE_ID || !!lesson.phrase || isReview;
+	const tx = lesson.phrase ? { title: t("phrases.drillTitle", { n: lesson.phrase.level }), hint: "" } : free ? { title: t(isReview ? "review.title" : "free.title"), hint: "" } : dict.lessons[lesson.id];
 	// Phrases are always read as a row, so their title does not name the mode.
-	const title = lesson.phrase ? tx.title : `${tx.title} (${t(`modes.${mode}.label`).toLowerCase()})`;
+	const modeText = lesson.harmony ? (mode === "name" ? "harmonyName" : "harmony") : mode;
+	const title = lesson.phrase ? tx.title : `${tx.title} (${t(`modes.${modeText}.label`).toLowerCase()})`;
 	if (!free) {
 		heading.textContent = title;
 		document.title = `${title}, ${t("site.name")}`;
@@ -170,10 +196,10 @@ function start(lesson, mode, container) {
 	const notice = prev && (progress.lessons[prev.id]?.single?.best ?? 0) < UNLOCK_PCT ? el("p", { className: "notice", text: t("guide.notYet", { title: dict.lessons[prev.id].title }) }) : null;
 	const remember = tx.hint ? el("p", {}, el("strong", { text: t("guide.remember") }), " ", tx.hint) : null;
 	// Steps for this mode, with the lesson's worked example where the mode shows notation.
-	const helpKey = lesson.staff ? mode : mode === "single" ? "keys" : mode;
+	const helpKey = lesson.staff ? modeText : mode === "single" ? "keys" : mode;
 	const sig = lesson.exampleKeySig ?? lesson.keySigs?.[0];
 	const example = lesson.worked && mode !== "ear" ? workedExample(lesson.worked, { t, noteNames, keySig: sig ? KEY_SIGS[sig].alters : null, verb: mode === "name" ? "choose" : "play" }) : "";
-	const guide = free ? null : howTo(ctx, helpKey, dict.howto[helpKey], example);
+	const guide = free && !isReview ? null : howTo(ctx, helpKey, dict.howto[helpKey], example);
 	const drillHeading = free ? el("h2", { text: title }) : null;
 	const count = el("p", { className: "count" });
 	const streakLine = el("p", { className: "count" });
@@ -184,7 +210,7 @@ function start(lesson, mode, container) {
 	const listen = el("button", { type: "button", className: "btn", icon: icons.speakerHigh, text: t("drill.listen") });
 	const hintBtn = el("button", { type: "button", className: "btn", icon: icons.lightbulb, text: t("drill.hint") });
 	hintBtn.hidden = mode === "ear";
-	const answers = el("div", { className: "answers", role: "group", "aria-label": t("drill.answerGroup"), hidden: mode !== "name" });
+	const answers = el("div", { className: "answers", role: "group", "aria-label": t(lesson.harmony ? "harmony.answers" : "drill.answerGroup"), hidden: mode !== "name" });
 	const feedback = el("div", { className: "feedback", "aria-live": "polite" });
 	const question = el("section", { className: "question", "aria-label": t("drill.promptStaff") }, prompt, keySigLine, figure, letter, answers, el("div", { className: "actions" }, listen, hintBtn), feedback);
 	const kbdBox = el("div");
@@ -201,12 +227,17 @@ function start(lesson, mode, container) {
 		}),
 	);
 	const summary = el("section", { hidden: true, "aria-labelledby": "summary-h" });
-	container.replaceChildren(...[back, notice, guide, remember, drillHeading, el("div", { className: "drill-head" }, count, streakLine, fullscreenButton(ctx)), question, kbdBox, options, summary].filter(Boolean));
+	container.replaceChildren(...[drillHeading, el("div", { className: "drill-head" }, count, streakLine, fullscreenButton(ctx)), question, kbdBox, options, summary, remember, notice, back, guide].filter(Boolean));
 
 	const keyboard = new PianoKeyboard(kbdBox, { t, noteNames, low: 48, high: 83, names: getSettings().namesOnKeys, id: "drill-kbd" });
 	function setRange() {
+		const midis = lesson.staff ? lesson.pool(lesson.keySigs?.[0]).flatMap((n) => (n.notes ?? [n]).map(midiOf)) : [];
 		if (getSettings().showAllKeys) keyboard.setRange(21, 108);
-		else {
+		else if (midis.length && smallScreen.matches) {
+			const white = (m, step) => (isBlackKey(m) ? m + step : m);
+			const low = white(Math.min(...midis), -1);
+			keyboard.setRange(low, white(Math.max(...midis, low + 11), 1));
+		} else {
 			const r = octaveRange(...lesson.range);
 			keyboard.setRange(r.low, r.high);
 		}
@@ -241,6 +272,17 @@ function start(lesson, mode, container) {
 
 	/** Name buttons: the spellings that occur in the pool, ordered by pitch. */
 	function buildAnswers(pool) {
+		if (lesson.harmony) {
+			const items = [...new Map(pool.map((n) => [n.answer, n])).values()];
+			answers.replaceChildren(
+				...items.map((item) => {
+					const b = el("button", { type: "button", className: "btn answer", text: nameOf(item), dataset: { answer: item.answer } });
+					b.addEventListener("click", () => onHarmonyName(item, b));
+					return b;
+				}),
+			);
+			return;
+		}
 		const seen = new Map();
 		for (const n of pool) {
 			const id = `${n.step}${n.alter}`;
@@ -256,9 +298,14 @@ function start(lesson, mode, container) {
 		);
 	}
 
+	/** Small screens: scroll past the page header when the note and the keys do not fit below it. */
+	function showStage() {
+		if (kbdBox.getBoundingClientRect().bottom > innerHeight) container.querySelector(".drill-head").scrollIntoView({ block: "start" });
+	}
+
 	function newRound() {
 		const keySig = lesson.keySigs ? lesson.keySigs[Math.floor(Math.random() * lesson.keySigs.length)] : null;
-		const pool = lesson.pool(keySig).map((n) => ({ ...n, midi: n.octave == null ? null : midiOf(n), key: noteKey(n.step, n.alter, n.octave) }));
+		const pool = lesson.pool(keySig).map((n) => (n.notes ? { ...n, midis: n.notes.map(midiOf) } : { ...n, midi: n.octave == null ? null : midiOf(n), key: noteKey(n.step, n.alter, n.octave) }));
 		// Phrase training: the round is five generated phrases, each read as one row.
 		const phrases = lesson.phrase ? Array.from({ length: PHRASES_PER_ROUND }, () => generatePhrase(lesson.phrase)) : null;
 		const total = phrases ? phrases.reduce((a, p) => a + p.notes.length, 0) : mode === "row" ? ROW_LENGTH * 3 : ROUND_SIZE;
@@ -310,6 +357,7 @@ function start(lesson, mode, container) {
 		if (round.i >= round.total) return finish();
 		round.missed = false;
 		round.busy = false;
+		round.pressed = new Set();
 		if (mode === "row") {
 			if (!round.row.length || round.rowPos >= round.row.length) nextRow();
 			round.target = round.row[round.rowPos];
@@ -367,19 +415,25 @@ function start(lesson, mode, container) {
 			});
 			figure.innerHTML = renderStaff({ staff: lesson.staff, keySig, timeSig: round.phrases ? [4, 4] : null, items, label: t("drill.rowLabel", { n: round.row.length }), className: "staff-row" });
 		} else {
-			prompt.textContent = mode === "name" ? t("drill.promptName") : t("drill.promptStaff");
-			figure.innerHTML = renderStaff({ staff: lesson.staff, keySig, items: [{ type: "note", value: "q", notes: [target], state, midi: target.midi }], label: staffLabel() });
+			prompt.textContent = lesson.harmony ? harmonyPrompt() : mode === "name" ? t("drill.promptName") : t("drill.promptStaff");
+			figure.innerHTML = renderStaff({ staff: lesson.staff, keySig, items: [{ type: "note", value: "q", notes: target.notes ?? [target], state, midi: target.midi }], label: staffLabel() });
 		}
 	}
 
+	function harmonyPrompt() {
+		if (mode === "name") return t(lesson.harmony === "chord" ? "harmony.promptChordName" : "harmony.promptIntervalName");
+		return t(lesson.harmony === "chord" ? "harmony.promptChord" : "harmony.promptInterval");
+	}
+
 	function playTarget() {
-		const m = round.target.midi ?? midiOf({ ...round.target, octave: 4 });
-		sound.play(m, 90);
-		hub.sendNote(m, true);
-		setTimeout(() => {
-			sound.stop(m);
-			hub.sendNote(m, false);
-		}, 900);
+		for (const m of round.target.midis ?? [round.target.midi ?? midiOf({ ...round.target, octave: 4 })]) {
+			sound.play(m, 90);
+			hub.sendNote(m, true);
+			setTimeout(() => {
+				sound.stop(m);
+				hub.sendNote(m, false);
+			}, 900);
+		}
 	}
 
 	listen.addEventListener("click", () => {
@@ -406,7 +460,7 @@ function start(lesson, mode, container) {
 
 	// Letter keys answer in name mode, only while focus is on the name buttons (WCAG 2.1.4).
 	answers.addEventListener("keydown", (e) => {
-		if (e.ctrlKey || e.metaKey || e.altKey || noteNames === "solfege") return;
+		if (lesson.harmony || e.ctrlKey || e.metaKey || e.altKey || noteNames === "solfege") return;
 		const k = e.key.toUpperCase();
 		const step = noteNames === "h-system" ? (k === "H" ? "B" : k === "B" ? null : k) : k;
 		const flatB = noteNames === "h-system" && k === "B";
@@ -452,9 +506,9 @@ function start(lesson, mode, container) {
 		streakLine.textContent = "";
 		draw("bad");
 		feedback.replaceChildren(
-			el("p", {}, el("span", { className: "bad", text: t("drill.wrong", { name: nameOf(target) }) }), " ", t(mode === "name" ? "drill.youChose" : "drill.youPlayed", { name: playedName })),
+			el("p", {}, el("span", { className: "bad", text: t(lesson.harmony ? "harmony.wrong" : "drill.wrong", { name: nameOf(target) }) }), " ", t(mode === "name" ? "drill.youChose" : "drill.youPlayed", { name: playedName })),
 			el("p", { text: explainText(target) }),
-			el("p", { text: mode === "name" ? t("drill.chooseCorrect") : t("drill.playCorrect") }),
+			el("p", { text: lesson.harmony ? t(mode === "name" ? "harmony.chooseMarked" : "harmony.playMarked") : mode === "name" ? t("drill.chooseCorrect") : t("drill.playCorrect") }),
 		);
 	}
 
@@ -468,9 +522,36 @@ function start(lesson, mode, container) {
 		miss(noteName(answer.step, answer.alter, noteNames));
 	}
 
+	function onHarmonyName(item, button) {
+		if (!round || round.busy || !round.target || !summary.hidden) return;
+		if (item.answer === round.target.answer) return succeed();
+		button.classList.add("is-wrong");
+		for (const b of answers.children) if (b.dataset.answer === round.target.answer) b.classList.add("is-target");
+		miss(nameOf(item));
+	}
+
+	/** Several notes: done when each has been played, together or one by one. */
+	function onHarmonyNote(midi) {
+		if (mode === "name") return;
+		const { midis } = round.target;
+		if (midis.includes(midi)) {
+			round.pressed.add(midi);
+			if (midis.every((m) => round.pressed.has(m))) succeed();
+			else keyboard.mark(midi, "target");
+			return;
+		}
+		if (round.missed) return;
+		keyboard.clearMarks();
+		keyboard.mark(midi, "wrong");
+		for (const m of midis) keyboard.mark(m, "target");
+		round.pressed.clear();
+		miss(midiLabel(midi, noteNames));
+	}
+
 	function onNote(midi) {
 		if (!round || round.busy || !round.target || !round.earStarted || !summary.hidden) return;
 		const target = round.target;
+		if (target.midis) return onHarmonyNote(midi);
 		if (matches(target, midi)) return succeed();
 		keyboard.clearMarks();
 		keyboard.mark(midi, "wrong");
@@ -506,9 +587,10 @@ function start(lesson, mode, container) {
 		const again = el("button", { type: "button", className: "btn btn-primary", icon: icons.arrowCounterClockwise, text: t("drill.again") });
 		again.addEventListener("click", () => {
 			newRound();
+			showStage();
 			focusHeading(free ? drillHeading : heading);
 		});
-		const changeSettings = free ? el("button", { type: "button", className: "btn", icon: icons.arrowLeft, text: t("free.change") }) : null;
+		const changeSettings = free && !isReview ? el("button", { type: "button", className: "btn", icon: icons.arrowLeft, text: t("free.change") }) : null;
 		changeSettings?.addEventListener("click", () => focusHeading($(lesson.phrase ? "#phrase-settings-h" : "#free-settings-h")));
 		summary.replaceChildren(
 			h,
@@ -536,6 +618,7 @@ function start(lesson, mode, container) {
 	}
 
 	newRound();
+	showStage();
 }
 
 function checkbox(label, checked, onChange) {

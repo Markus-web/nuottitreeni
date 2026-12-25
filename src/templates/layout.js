@@ -19,12 +19,12 @@ const NAV = [
 ];
 /** Footer groups: heading key, then [page key, label key]. */
 const FOOTER = [
-	["footer.practiceHeading", [["devices", "nav.devices"], ["freePractice", "free.title"], ["phrases", "phrases.title"], ["speed", "speed.title"], ["explore", "explore.title"], ["help", "nav.help"], ["glossary", "nav.glossary"]]],
+	["footer.practiceHeading", [["devices", "nav.devices"], ["freePractice", "free.title"], ["phrases", "phrases.title"], ["speed", "speed.title"], ["review", "review.title"], ["explore", "explore.title"], ["help", "nav.help"], ["glossary", "nav.glossary"]]],
 	["footer.siteHeading", [["about", "footer.about"], ["privacy", "footer.privacy"], ["accessibility", "footer.accessibility"], ["licenses", "footer.licenses"]]],
 ];
-const NAV_SECTION = { lesson: "home", rhythm: "home", practice: "home", freePractice: "home", phrases: "home", speed: "home", explore: "home", rhythmPractice: "home", piece: "pieces", myPiece: "pieces" };
+const NAV_SECTION = { lesson: "home", rhythm: "home", practice: "home", freePractice: "home", phrases: "home", speed: "home", explore: "home", review: "home", rhythmPractice: "home", piece: "pieces", myPiece: "pieces" };
 /** Section colour per page (body data-section, see main.css); pages not listed use the accent. */
-const COLOR_SECTION = { home: "lessons", lesson: "lessons", practice: "lessons", rhythm: "rhythm", rhythmPractice: "rhythm", pieces: "pieces", piece: "pieces", myPiece: "pieces", freePractice: "free", phrases: "free", speed: "free", explore: "free" };
+const COLOR_SECTION = { home: "lessons", lesson: "lessons", practice: "lessons", rhythm: "rhythm", rhythmPractice: "rhythm", pieces: "pieces", piece: "pieces", myPiece: "pieces", freePractice: "free", phrases: "free", speed: "free", explore: "free", review: "lessons" };
 
 function jsonScript(type, data, id) {
 	// "<" escaped so the JSON can never close the script element.
