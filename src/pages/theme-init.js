@@ -29,6 +29,9 @@
 		if (s.theme === "dark" || s.theme === "light") document.documentElement.setAttribute("data-theme", s.theme);
 		var c = s.noteColors === true ? "names" : s.noteColors;
 		if (c === "names" || c === "hands" || c === "fingers") document.documentElement.setAttribute("data-note-colors", c);
+		// Someone who has practised gets today's practice instead of the first steps (home page);
+		// decided here, before the first paint, so nothing on the page moves.
+		if (/"rounds":/.test(localStorage.getItem("nt.v1.progress") || "")) document.documentElement.setAttribute("data-returning", "");
 		if (s.namesOnBlackKeys === true) document.documentElement.setAttribute("data-black-names", "");
 	} catch (e) {
 		/* storage blocked: follow the system theme */

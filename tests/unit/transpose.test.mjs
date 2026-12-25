@@ -3,7 +3,8 @@
 // sharps or flats.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PIECES, altersFor } from "../../src/content/catalog.js";
+import { altersFor } from "../../src/content/catalog.js";
+import { PIECES } from "../../src/content/pieces.js";
 import { parseMelody } from "../../src/core/notation.js";
 import { midiOf } from "../../src/core/notes.js";
 import { TRANSPOSE_FIFTHS, keyInterval, keyIntervals, transposeNote, transposePiece } from "../../src/core/transpose.js";

@@ -17,7 +17,7 @@ Nuottitreeni is a browser app for learning to read sheet music with a MIDI keybo
 
 | Path | What |
 |---|---|
-| `src/content/` | Language-neutral content (`catalog.js`: lessons, rhythm, pieces), locale strings (`locales/<lang>.js`), legal texts, licences, photos, generated icons |
+| `src/content/` | Language-neutral content (`catalog.js`: lessons, rhythm; `pieces.js`: pieces), locale strings (`locales/<lang>.js`), legal texts, licences, photos, generated icons |
 | `src/core/` | Logic and browser modules: notes, staff renderer, explanations, progress format, sync codes, MIDI parsing and input adapters, sound, recorder, storage |
 | `src/templates/` | HTML generation at build time (`layout.js`, `pages.js`) |
 | `src/pages/` | Browser entry points, one per page type; `common.js` boots every page |
@@ -51,9 +51,9 @@ npm run check:fresh                            # the same in a fresh copy (track
 
 All **stable**: a breaking change needs a major version, a migration and a CHANGELOG entry.
 
-- Ids in `src/content/catalog.js` (lessons, rhythm lessons, pieces, modes) are stored in users' progress and on sync servers. Never rename or remove one; add a new id (`tests/unit/content.test.mjs` guards them).
+- Ids in `src/content/catalog.js` and `pieces.js` (lessons, rhythm lessons, pieces, modes) are stored in users' progress and on sync servers. Never rename or remove one; add a new id (`tests/unit/content.test.mjs` guards them).
 - Storage keys `nt.v1.*` and the IndexedDB `nuottitreeni` stores (`src/core/store.js`, listed in [docs/privacy-design.md](docs/privacy-design.md)).
-- Progress format v1 and its limits (`src/core/progress.js`), validated by both the browser and the Worker. The lesson id `free` (free practice) and the mode `name` were added in 1.1.0, the lesson ids `phrases-1` to `phrases-4` in 1.3.0.
+- Progress format v1 and its limits (`src/core/progress.js`), validated by both the browser and the Worker. The lesson id `free` (free practice) and the mode `name` were added in 1.1.0, the lesson ids `phrases-1` to `phrases-4` in 1.3.0, and `landmarks`, `intervals`, `triads` and `review` in 1.4.0.
 - Settings and per-device settings keep their names; new ones get defaults in `src/core/store.js` (1.2.0 added `noteColors`, `seenHelp` and the device `keys`; 1.3.0 made `noteColors` a choice, with `true` read as "names", and added `namesOnBlackKeys`, `fallingLabels`, `playAlong`, `pieceKeys`, `wakeLock`, `keyLights`, `speed`, `speedBest`, `phrases`, `exploreSpelling` and the device `controlKeys`).
 - The browser-only piece history `nt.v1.pieceRuns` (last 10 runs per piece; never synced).
 - The sync API and error codes in [docs/api.md](docs/api.md), and the sync code format (`src/core/sync-code.js`).
@@ -70,6 +70,8 @@ The Bluetooth LE MIDI, USB vendor-mode and microphone inputs, key lights and con
 - Do not leave a translation key unused (`tests/unit/repo-hygiene.test.mjs`): finish the feature or remove the key.
 - Do not push to `main`: every change is a pull request that merges after CI ([decision 0011](docs/decisions/0011-stable-main.md)).
 - Do not add a practice mode without its "How to practise" steps (`howto` in the locale files) and a test that names its buttons the same way.
+- Do not put options or help above the exercise and the keys on practice pages ([decision 0013](docs/decisions/0013-practice-first-and-daily-plan.md)).
+- Do not add music that is under copyright, such as game or film music, not even as your own transcription ([docs/adding-pieces.md](docs/adding-pieces.md)).
 - Do not copy code, assets or texts from other piano apps; take ideas only ([decision 0012](docs/decisions/0012-features-from-other-trainers.md)). sightread is GPL-3.0 and cannot be mixed into this MIT code.
 - Do not push the piece page script past its 40 KB budget: load rarely used parts with `import()` (falling notes, the transposer and the file readers already do).
 - Do not put a `<script type="module">` in the page HTML: the theme script starts each page's entry after the first paint (`data-entry` in `src/templates/layout.js`, `src/pages/theme-init.js`; a build test checks it).

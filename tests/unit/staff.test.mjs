@@ -33,6 +33,21 @@ test("rhythm values: open heads, no stem on whole notes, dots, beams, rests", ()
 	assert.match(svg, /class="st-rest"/);
 });
 
+test("beamed eighths: one stem each and no flag, also over a bass note and across the middle line", () => {
+	const count = (svg, what) => (svg.match(new RegExp(`class="${what}"`, "g")) || []).length;
+	const items = toStaffItems(parseMelody("D4e A4e F4q"), "treble");
+	items[0].notes.push({ step: "D", alter: 0, octave: 3, clef: "bass", value: "w", written: null });
+	const svg = renderStaff({ staff: "grand", items });
+	assert.equal(count(svg, "st-stem"), 3, "two eighths and a quarter; the whole note in the bass has none");
+	assert.equal(count(svg, "st-flag"), 0);
+	assert.equal((svg.match(/<polygon /g) || []).length, 1);
+	// A4 alone has its stem up and D5 down; as a pair both ends of the beam are on one side.
+	const pair = renderStaff({ staff: "treble", items: toStaffItems(parseMelody("A4e E5e"), "treble") });
+	const stems = [...pair.matchAll(/<line x1="[^"]+" y1="([^"]+)" x2="[^"]+" y2="([^"]+)" class="st-stem"/g)].map((m) => Math.sign(m[2] - m[1]));
+	assert.equal(stems.length, 2);
+	assert.equal(stems[0], stems[1]);
+});
+
 test("key signature and grand staff render", () => {
 	const svg = renderStaff({ staff: "grand", keySig: { F: 1, C: 1 }, items: [note("C3", "bass"), note("C5")] });
 	assert.equal((svg.match(/st-sig/g) || []).length, 4, "two sharps on each staff");
@@ -47,7 +62,7 @@ test("output is deterministic and escapes text", () => {
 });
 
 test("two-staff piece scores: bass notes keep their own value, bar numbers on each line", async () => {
-	const { PIECES } = await import("../../src/content/catalog.js");
+	const { PIECES } = await import("../../src/content/pieces.js");
 	const { systems } = await import("../../src/core/notation.js");
 	const ukko = PIECES.find((p) => p.id === "ukko-nooa");
 	const lines = systems(ukko.right, { left: ukko.left });

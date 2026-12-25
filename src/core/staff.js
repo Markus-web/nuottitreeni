@@ -132,6 +132,7 @@ export function renderStaff(opts) {
 
 	// Stem geometry per note item, used by beams.
 	const stems = [];
+	const beamUp = beamDirections(items);
 	items.forEach((item, i) => {
 		const cx = xs[i];
 		if (item.type === "bar") {
@@ -150,10 +151,10 @@ export function renderStaff(opts) {
 			out.push(`<g class="st-item${item.state ? ` is-${item.state}` : ""}">${text(cx - 7, ry, REST[item.value] || GLYPH.restQ, "st-rest")}</g>`);
 			return;
 		}
-		stems.push(renderNote(out, item, cx, yOf, bottomY));
+		stems.push(renderNote(out, item, cx, yOf, bottomY, beamUp.get(item)));
 	});
 
-	// Beams between "begin" and "end" eighths (stems already point the same way).
+	// Beams between "begin" and "end" eighths.
 	for (let i = 0; i < stems.length; i++) {
 		const s = stems[i];
 		if (!s || s.beam !== "begin") continue;
@@ -161,7 +162,7 @@ export function renderStaff(opts) {
 		if (!e) continue;
 		const y = s.up ? Math.min(s.tipY, e.tipY) : Math.max(s.tipY, e.tipY);
 		out.push(`<polygon points="${f(s.x)},${f(y)} ${f(e.x)},${f(y)} ${f(e.x)},${f(y + (s.up ? 5 : -5))} ${f(s.x)},${f(y + (s.up ? 5 : -5))}" class="st-fill"/>`);
-		for (const t of [s, e]) out.push(line(t.x, t.headY, t.x, y, "st-stem"));
+		for (const t of [s, e]) out.push(`<g class="${t.state}">${line(t.x, t.headY, t.x, y, "st-stem")}</g>`);
 	}
 
 	const a11y = label ? ` role="img" aria-label="${escapeXml(label)}"` : ' aria-hidden="true" focusable="false"';
@@ -170,7 +171,23 @@ export function renderStaff(opts) {
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(width)} ${f(height)}"${size} class="staff${className ? ` ${className}` : ""}"${a11y}>${out.join("")}</svg>`;
 }
 
-function renderNote(out, item, cx, yOf, bottomY) {
+/** The notes of a beamed item: the staff of its first note. A bass note under it has its own stem. */
+const beamed = (item) => item.notes.filter((n) => n.clef === item.notes[0].clef);
+const height = (item) => beamed(item).reduce((a, n) => a + (diatonic(n) - BOTTOM_LINE[n.clef]), 0) / beamed(item).length;
+
+/** Map from beamed items to "stems up": both notes of a pair point the same way. */
+function beamDirections(items) {
+	const out = new Map();
+	items.forEach((item, i) => {
+		const end = items[i + 1];
+		if (item.beam !== "begin" || end?.beam !== "end") return;
+		const up = (height(item) + height(end)) / 2 < 4;
+		out.set(item, up).set(end, up);
+	});
+	return out;
+}
+
+function renderNote(out, item, cx, yOf, bottomY, beamUp) {
 	const notes = item.notes;
 	const state = item.state ? ` is-${item.state}` : "";
 	const parts = [];
@@ -192,7 +209,8 @@ function renderNote(out, item, cx, yOf, bottomY) {
 		const value = group[0].n.value ?? item.value;
 		const open = value === "w" || value === "h" || value === "hd";
 		const avg = group.reduce((a, v) => a + (v.d - BOTTOM_LINE[v.clef]), 0) / group.length;
-		up = avg < 4;
+		const inBeam = beamUp != null && group === groups[0];
+		up = inBeam ? beamUp : avg < 4;
 		const sorted = [...group].sort((a, b) => a.y - b.y);
 		sorted.forEach((v, idx) => {
 			// Seconds in a chord: shift one head of a close pair to the other side of the stem.
@@ -211,8 +229,8 @@ function renderNote(out, item, cx, yOf, bottomY) {
 		const farY = up ? sorted[0].y : sorted[sorted.length - 1].y;
 		const sx = up ? cx + 7 : cx - 7;
 		const tipY = up ? farY - 3.5 * GAP : farY + 3.5 * GAP;
-		if (item.beam && groups.length === 1) {
-			stem = { x: sx, headY, tipY, up, beam: item.beam };
+		if (inBeam) {
+			stem = { x: sx, headY, tipY, up, beam: item.beam, state: state.trim() };
 		} else {
 			parts.push(line(sx, headY, sx, tipY, "st-stem"));
 			if (value === "e") {

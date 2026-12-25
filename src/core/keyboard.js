@@ -126,9 +126,12 @@ export class PianoKeyboard extends EventTarget {
 			if (!el) return;
 			e.preventDefault();
 			const midi = Number(el.dataset.midi);
-			this.setFocus(midi, true);
+			// The keys must not move under the hand, so a tap never scrolls the keyboard.
+			this.setFocus(midi, true, false);
 			this.press(midi);
-			const up = () => {
+			// Each finger releases only its own key (several keys at once on a touch screen).
+			const up = (ev) => {
+				if (ev.pointerId !== e.pointerId) return;
 				this.release(midi);
 				removeEventListener("pointerup", up);
 				removeEventListener("pointercancel", up);
@@ -180,7 +183,7 @@ export class PianoKeyboard extends EventTarget {
 		return this.baseC;
 	}
 
-	setFocus(midi, moveFocus) {
+	setFocus(midi, moveFocus, scroll = true) {
 		const prev = this.buttons.get(this.focusMidi);
 		if (prev) prev.tabIndex = -1;
 		this.focusMidi = midi;
@@ -188,7 +191,7 @@ export class PianoKeyboard extends EventTarget {
 		if (!el) return;
 		el.tabIndex = 0;
 		if (moveFocus) el.focus({ preventScroll: true });
-		this.scrollTo(midi);
+		if (scroll) this.scrollTo(midi);
 	}
 
 	scrollTo(midi) {

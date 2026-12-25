@@ -350,8 +350,6 @@ h2 .section-icon {
 	margin-right: 0.4em;
 	vertical-align: -0.1em;
 }
-/* The connect button appears after load; on narrow screens it may wrap under the status
-   text, so two lines are reserved there and nothing below moves (CLS). */
 .device-row {
 	min-height: calc(var(--target) + 0.5rem);
 	display: flex;
@@ -359,12 +357,6 @@ h2 .section-icon {
 	align-items: center;
 	gap: 0.5rem 1rem;
 	padding-block: 0 0.5rem;
-}
-@media (max-width: 34rem) {
-	.device-row {
-		min-height: calc(2 * var(--target) + 1rem);
-		align-content: flex-start;
-	}
 }
 .device-status {
 	margin: 0;
@@ -382,6 +374,42 @@ h2 .section-icon {
 	.main-nav {
 		order: 3;
 		flex-basis: 100%;
+	}
+}
+/* Phones: the four pages as one row of icons with their names, and the status text beside the
+   connect button, so the exercise starts high on the screen. The Devices link shows when the
+   button does not (it is in the footer too). */
+@media (max-width: 40rem) {
+	.main-nav ul {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+	}
+	.main-nav a {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 0.1rem;
+		padding: 0.25rem 0;
+		font-size: 0.875rem;
+		line-height: 1.3;
+		text-align: center;
+	}
+	.device-row {
+		flex-wrap: nowrap;
+		justify-content: space-between;
+		min-height: 4.25rem;
+		padding-top: 0.5rem;
+	}
+	.device-status {
+		font-size: 0.95rem;
+		line-height: 1.4;
+	}
+	#device-connect {
+		flex: none;
+		max-width: 65%;
+	}
+	#device-connect:not([hidden]) ~ .device-more {
+		display: none;
 	}
 }
 #device-connect[data-mode="midi"] .icon-mic,
@@ -616,6 +644,63 @@ summary {
 .meta-line {
 	color: var(--muted);
 	font-size: 0.95rem;
+}
+
+/* Home page: first steps for a newcomer, today's practice for someone who has practised
+   (data-returning is set before the first paint, pages/theme-init.js). */
+.returning-only {
+	display: none;
+}
+[data-returning] .returning-only {
+	display: block;
+}
+[data-returning] .newcomer-only {
+	display: none;
+}
+.today {
+	list-style: none;
+	counter-reset: today;
+	padding: 0;
+	margin: 0 0 1rem;
+	max-width: var(--measure);
+	/* Filled after load: room for four parts, so the page below does not move. */
+	min-height: 32rem;
+}
+.today > li {
+	counter-increment: today;
+	display: grid;
+	grid-template-columns: 2.25rem 1fr;
+	column-gap: 0.75rem;
+	max-width: none;
+	min-height: 7.5rem;
+	padding: 0.5rem 0;
+	border-top: 1px solid var(--rule);
+}
+.today > li::before {
+	content: counter(today);
+	grid-row: span 3;
+	font: 700 1.5rem/var(--target) var(--font-heading);
+	color: var(--section);
+}
+.today > li[data-done="true"]::before {
+	content: "✓";
+}
+.today a {
+	display: flex;
+	align-items: center;
+	min-height: var(--target);
+	font-weight: 600;
+	font-size: 1.1rem;
+}
+.today p {
+	margin: 0;
+}
+.today .status {
+	color: var(--muted);
+	font-size: 0.95rem;
+}
+.today .status[data-done="true"] {
+	color: var(--ok);
 }
 
 /* "How to start" on the home page: numbered steps with the number in the section colour. */
@@ -956,23 +1041,36 @@ main:fullscreen {
 .st-marker {
 	fill: var(--link);
 }
-.is-current .st-head,
+.is-current .st-head:not(.st-open),
 .is-current .st-stem,
 .is-current .st-fill {
 	fill: var(--link);
 	stroke: var(--link);
 }
-.is-ok .st-head,
+/* Open heads (half and whole notes) stay open: only the outline takes the colour. */
+.is-current .st-open {
+	stroke: var(--link);
+}
+.is-ok .st-open {
+	stroke: var(--ok);
+}
+.is-bad .st-open {
+	stroke: var(--bad);
+}
+.is-done .st-open {
+	stroke: var(--muted);
+}
+.is-ok .st-head:not(.st-open),
 .is-ok .st-stem {
 	fill: var(--ok);
 	stroke: var(--ok);
 }
-.is-bad .st-head,
+.is-bad .st-head:not(.st-open),
 .is-bad .st-stem {
 	fill: var(--bad);
 	stroke: var(--bad);
 }
-.is-done .st-head,
+.is-done .st-head:not(.st-open),
 .is-done .st-stem {
 	fill: var(--muted);
 	stroke: var(--muted);
@@ -1010,6 +1108,8 @@ main:fullscreen {
 	font: 600 0.8125rem/1 var(--font-body);
 	cursor: pointer;
 	touch-action: manipulation;
+	user-select: none;
+	-webkit-user-select: none;
 }
 .key-white {
 	width: var(--key-w);
@@ -1357,6 +1457,10 @@ main:fullscreen {
 	text-align: center;
 	margin: 0.5rem 0;
 }
+.drill-head .count:empty,
+.question > p:empty {
+	display: none;
+}
 .prompt {
 	font-size: 1.15rem;
 	margin: 0 0 0.75rem;
@@ -1462,6 +1566,27 @@ caption {
 	max-width: none;
 }
 
+/* While a piece runs, the current line and the next fit the width of the screen. */
+.score-systems.is-running .staff {
+	max-width: 100%;
+}
+/* Room for the practice area before the script fills it, so nothing below moves (CLS). */
+.piece-root {
+	min-height: 100vh;
+}
+.piece-options {
+	display: grid;
+	gap: 0 2rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+	align-items: start;
+}
+.score .staff-midi {
+	display: block;
+	max-width: 100%;
+	max-height: 24rem;
+	margin-inline: auto;
+}
+
 /* Score (OpenSheetMusicDisplay) */
 .score {
 	min-height: 12rem;
@@ -1560,12 +1685,153 @@ body.stream .kbd-scroll {
 	background: transparent;
 }
 
+/* Touch screens have no computer keyboard to explain. The text stays as the keys' description. */
+@media (hover: none) and (pointer: coarse) {
+	.kbd-wrap .hint {
+		display: none;
+	}
+}
+/* Drills and running pieces on small screens: the note, the buttons and the keys together. */
 @media (max-width: 40rem) {
+	.is-drill h1 {
+		font-size: 1.375rem;
+		margin-block: 0.75rem 0.25rem;
+	}
 	.kbd {
 		height: 8rem;
 	}
+	.kbd-scroll {
+		padding: 0.25rem;
+	}
+	.kbd-wrap {
+		margin: 0.5rem 0 1rem;
+	}
 	.name-target {
 		font-size: 3.5rem;
+	}
+	.drill-head {
+		align-items: center;
+		justify-content: space-between;
+	}
+	.drill-head .count,
+	.question .muted {
+		margin: 0;
+	}
+	.question {
+		margin: 0.5rem 0;
+		padding: 0.75rem;
+	}
+	.question .actions {
+		margin: 0.5rem 0;
+	}
+	.question .staff {
+		max-height: 11rem;
+	}
+	.is-practising #practice-h + .actions {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		margin: 0.5rem 0;
+		gap: 0.5rem;
+	}
+	.is-practising #practice-h + .actions .btn {
+		justify-content: center;
+		padding-inline: 0.25rem;
+	}
+}
+@media (max-width: 60rem), (max-height: 60rem) {
+	.is-practising #score-figure {
+		margin-block: 0;
+		padding: 0.5rem;
+	}
+	.is-practising #score-figure figcaption,
+	.is-practising #practice-h {
+		display: none;
+	}
+	.is-practising #app-root > .count {
+		margin: 0;
+	}
+	.is-practising .feedback {
+		min-height: 2rem;
+	}
+	.is-practising #practice-h + .actions {
+		margin-block: 0.5rem;
+	}
+	.is-practising .kbd-wrap {
+		margin-top: 0.5rem;
+	}
+	.score-systems.is-running .staff {
+		max-height: 24vh;
+	}
+}
+@media (min-width: 60.01rem) {
+	.score-systems.is-running .staff {
+		max-height: 29vh;
+	}
+}
+/* A phone on its side: a low screen. The staff is beside its buttons in a drill, and one line
+   of a piece is above the keys. */
+@media (max-height: 30rem) and (orientation: landscape) {
+	.kbd {
+		height: 6.5rem;
+	}
+	.kbd-scroll {
+		padding: 0.25rem;
+	}
+	.kbd-wrap {
+		margin: 0.25rem 0;
+	}
+	.question {
+		display: grid;
+		grid-template-columns: 3fr 2fr;
+		gap: 0 1rem;
+		margin: 0.25rem 0;
+		padding: 0.5rem;
+	}
+	.question > * {
+		grid-column: 2;
+	}
+	.question > .staff-box,
+	.question > .name-target {
+		grid-column: 1;
+		grid-row: 1 / span 6;
+		align-self: center;
+	}
+	.question .actions,
+	.is-practising .actions {
+		margin: 0.25rem 0;
+		gap: 0.5rem;
+	}
+	.question .staff {
+		width: 100%;
+		max-height: 11rem;
+	}
+	.drill-head {
+		align-items: center;
+	}
+	.drill-head .count {
+		margin: 0;
+	}
+	.score-systems.is-running .staff {
+		max-height: 9.5rem;
+	}
+	/* Progress and feedback share one row, with its height reserved so the keys stay put. */
+	.is-practising #app-root {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0 1.5rem;
+	}
+	.is-practising #app-root > * {
+		grid-column: 1 / -1;
+		min-width: 0;
+	}
+	.is-practising #app-root > .count {
+		grid-column: 1;
+	}
+	.is-practising #app-root > .feedback {
+		grid-column: 2;
+	}
+	.is-practising .kbd {
+		height: 5.5rem;
 	}
 }
 

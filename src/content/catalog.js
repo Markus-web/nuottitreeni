@@ -1,5 +1,5 @@
-// Language-neutral course content: lesson ids, note pools, examples, rhythm drills and
-// built-in pieces. Every human-readable word lives in src/content/locales/<lang>.js.
+// Language-neutral course content: lesson ids, note pools, examples and rhythm
+// drills. The built-in pieces are in pieces.js. Every human-readable word lives in src/content/locales/<lang>.js.
 //
 // Ids are stable contracts: stored progress and sync data use them. Never rename an id;
 // add a new one and keep the old one if a lesson changes meaning. See docs/adding-lessons.md.
@@ -22,6 +22,34 @@ export const KEY_SIGS = {
 const onClef = (clef) => (n) => ({ ...n, clef, written: null });
 const byMiddleC = (n) => ({ ...n, clef: n.octave >= 4 ? "treble" : "bass", written: null });
 
+const INTERVAL_NAMES = ["second", "third", "fourth", "fifth"];
+
+/**
+ * Two notes at once, a second to a fifth apart, between C4 and C5: [{ key, answer, notes }].
+ * F to B is left out: it is a fourth by its letters but sounds like no other fourth.
+ */
+function intervalPool() {
+	const whites = whiteRange("C4", "C5").map(onClef("treble"));
+	const out = [];
+	for (let i = 0; i < whites.length; i++)
+		for (let size = 1; size <= 4 && i + size < whites.length; size++) {
+			const notes = [whites[i], whites[i + size]];
+			if (notes[0].step === "F" && notes[1].step === "B") continue;
+			out.push({ key: `${INTERVAL_NAMES[size - 1]}-${notes[0].step}`, answer: INTERVAL_NAMES[size - 1], notes });
+		}
+	return out;
+}
+
+/** The six major and minor triads on white keys, root position: [{ key, answer, root, quality, notes }]. */
+function triadPool() {
+	const whites = whiteRange("C4", "E5").map(onClef("treble"));
+	return ["C", "D", "E", "F", "G", "A"].map((root, i) => {
+		const notes = [whites[i], whites[i + 2], whites[i + 4]];
+		const quality = midiOf(notes[1]) - midiOf(notes[0]) === 4 ? "major" : "minor";
+		return { key: `triad-${root}`, answer: `triad-${root}`, root, quality, notes };
+	});
+}
+
 /**
  * Pitch lessons in teaching order.
  * staff: "treble" | "bass" | "grand" | null (key-name lesson, no staff)
@@ -30,6 +58,8 @@ const byMiddleC = (n) => ({ ...n, clef: n.octave >= 4 ? "treble" : "bass", writt
  * worked: the note read step by step in the "Example" walk-through (guide and practice pages);
  *   it must be in the pool (for keysig: with the example key signature).
  * modes: which exercise modes the lesson offers.
+ * harmony: "interval" | "chord": pool items are several notes played together
+ *   ({ key, answer, notes }); in name mode the answer is the interval or chord. No worked note.
  */
 export const PITCH_LESSONS = [
 	{
@@ -81,6 +111,15 @@ export const PITCH_LESSONS = [
 		worked: { step: "F", alter: 0, octave: 2, clef: "bass", written: null },
 		pool: () => whiteRange("F2", "C4").map(onClef("bass")),
 		example: () => whiteRange("F2", "B3").map(onClef("bass")),
+	},
+	{
+		id: "landmarks",
+		staff: "grand",
+		modes: ["single", "row", "name"],
+		range: ["C3", "B5"],
+		worked: { step: "G", alter: 0, octave: 4, clef: "treble", written: null },
+		// Five notes to know by sight; every other note is a few steps from one of them.
+		pool: () => ["C3", "F3", "C4", "G4", "C5"].map((k) => byMiddleC(parseNoteKey(k))),
 	},
 	{
 		id: "grand",
@@ -145,6 +184,24 @@ export const PITCH_LESSONS = [
 			return whiteRange("C4", "C5").map((n) => ({ ...n, alter: alters[n.step] ?? 0, clef: "treble", written: null }));
 		},
 		example: () => whiteRange("C4", "C5").map((n) => ({ ...n, alter: n.step === "F" ? 1 : 0, clef: "treble", written: null })),
+	},
+	{
+		id: "intervals",
+		staff: "treble",
+		harmony: "interval",
+		modes: ["single", "name"],
+		range: ["C4", "B4"],
+		pool: () => intervalPool(),
+		example: () => ["second", "third", "fourth", "fifth"].map((answer) => intervalPool().find((t) => t.answer === answer)),
+	},
+	{
+		id: "triads",
+		staff: "treble",
+		harmony: "chord",
+		modes: ["single", "name"],
+		range: ["C4", "E5"],
+		pool: () => triadPool(),
+		example: () => triadPool(),
 	},
 ];
 
@@ -217,136 +274,6 @@ export const RHYTHM_LESSONS = [
 	},
 ];
 
-/**
- * Built-in pieces: our own transcriptions of public-domain melodies, MIT licensed.
- * right/left use the compact notation in src/core/notation.js. Titles and descriptions are
- * in the locale files (pieces.<id>). lesson = the lesson that covers the notes used.
- */
-export const PIECES = [
-	{
-		id: "ukko-nooa",
-		composer: "Carl Michael Bellman (trad.)",
-		level: 1,
-		lesson: "treble-c4-g4",
-		fifths: 0,
-		time: [4, 4],
-		tempo: 100,
-		right: "C4q C4q C4q E4q | D4q D4q D4q F4q | E4q E4q D4q D4q | C4w | E4q E4q E4q E4q | G4h F4h | D4q D4q D4q D4q | F4h E4h | C4q C4q C4q E4q | D4q D4q D4q F4q | E4q E4q D4q D4q | C4w",
-		left: "C3w | G2w | C3h G2h | C3w | C3w | G2w | G2w | G2h C3h | C3w | G2w | C3h G2h | C3w",
-	},
-	{
-		id: "tuiki-tuiki",
-		composer: "Traditional (Ah! vous dirai-je, maman)",
-		level: 1,
-		lesson: "treble-c4-c5",
-		fifths: 0,
-		time: [4, 4],
-		tempo: 100,
-		right: "C4q C4q G4q G4q | A4q A4q G4h | F4q F4q E4q E4q | D4q D4q C4h | G4q G4q F4q F4q | E4q E4q D4h | G4q G4q F4q F4q | E4q E4q D4h | C4q C4q G4q G4q | A4q A4q G4h | F4q F4q E4q E4q | D4q D4q C4h",
-	},
-	{
-		id: "maijalla-oli-karitsa",
-		composer: "Traditional (Mary Had a Little Lamb)",
-		level: 1,
-		lesson: "treble-c4-g4",
-		fifths: 0,
-		time: [4, 4],
-		tempo: 100,
-		right: "E4q D4q C4q D4q | E4q E4q E4h | D4q D4q D4h | E4q G4q G4h | E4q D4q C4q D4q | E4q E4q E4q E4q | D4q D4q E4q D4q | C4w",
-		left: "C3w | C3w | G2w | C3w | C3w | C3w | G2w | C3w",
-	},
-	{
-		id: "jaakko-kulta",
-		composer: "Traditional (Frère Jacques)",
-		level: 2,
-		lesson: "treble-c4-c5",
-		fifths: 0,
-		time: [4, 4],
-		tempo: 96,
-		right: "C4q D4q E4q C4q | C4q D4q E4q C4q | E4q F4q G4h | E4q F4q G4h | G4e A4e G4e F4e E4q C4q | G4e A4e G4e F4e E4q C4q | C4q G3q C4h | C4q G3q C4h",
-	},
-	{
-		id: "oodi-ilolle",
-		composer: "Ludwig van Beethoven",
-		level: 2,
-		lesson: "treble-c4-g4",
-		fifths: 0,
-		time: [4, 4],
-		tempo: 100,
-		right: "E4q E4q F4q G4q | G4q F4q E4q D4q | C4q C4q D4q E4q | E4qd D4e D4h | E4q E4q F4q G4q | G4q F4q E4q D4q | C4q C4q D4q E4q | D4qd C4e C4h",
-		left: "C3w | G2w | C3w | G2w | C3w | G2w | C3w | G2h C3h",
-	},
-	{
-		id: "kehtolaulu",
-		composer: "Johannes Brahms (Op. 49 No. 4)",
-		level: 2,
-		lesson: "treble-c4-c5",
-		fifths: 0,
-		time: [3, 4],
-		tempo: 72,
-		pickup: true,
-		// Transposed from E flat to C; the final note is held for a full bar.
-		right: "E4e E4e | G4qd E4e E4q | G4q rq E4e G4e | C5q B4qd A4e | A4q G4q D4e E4e | F4q D4q D4e E4e | F4q rq D4e F4e | B4e A4e G4q B4q | C5q rq C4e C4e | C5h A4e F4e | G4h E4e C4e | F4q G4q A4q | G4h C4e C4e | C5h A4e F4e | G4h E4e C4e | F4q E4q D4q | C4hd",
-	},
-	{
-		id: "kulkuset",
-		composer: "James Lord Pierpont (1857)",
-		level: 1,
-		lesson: "treble-c4-g4",
-		fifths: 0,
-		time: [4, 4],
-		tempo: 112,
-		right: "E4q E4q E4h | E4q E4q E4h | E4q G4q C4qd D4e | E4w | F4q F4q F4qd F4e | F4q E4q E4q E4e E4e | E4q D4q D4q E4q | D4h G4h | E4q E4q E4h | E4q E4q E4h | E4q G4q C4qd D4e | E4w | F4q F4q F4qd F4e | F4q E4q E4q E4e E4e | G4q G4q F4q D4q | C4w",
-	},
-	{
-		id: "hanska-pieni",
-		composer: "Traditional (Hänschen klein, Lightly Row)",
-		level: 1,
-		lesson: "treble-c4-g4",
-		fifths: 0,
-		time: [4, 4],
-		tempo: 100,
-		right: "G4q E4q E4h | F4q D4q D4h | C4q D4q E4q F4q | G4q G4q G4h | G4q E4q E4h | F4q D4q D4h | C4q E4q G4q G4q | C4w | D4q D4q D4q D4q | D4q E4q F4h | E4q E4q E4q E4q | E4q F4q G4h | G4q E4q E4h | F4q D4q D4h | C4q E4q G4q G4q | C4w",
-	},
-	{
-		id: "menuetti-g",
-		composer: "Christian Petzold (BWV Anh. 114)",
-		level: 3,
-		lesson: "keysig",
-		fifths: 1,
-		time: [3, 4],
-		tempo: 104,
-		right: "D5q G4e A4e B4e C5e | D5q G4q G4q | E5q C5e D5e E5e F#5e | G5q G4q G4q | C5q D5e C5e B4e A4e | B4q C5e B4e A4e G4e | F#4q G4e A4e B4e G4e | A4hd",
-	},
-	{
-		id: "fur-elise",
-		composer: "Ludwig van Beethoven (WoO 59)",
-		minor: true,
-		level: 3,
-		lesson: "accidentals",
-		fifths: 0,
-		time: [3, 4],
-		tempo: 66,
-		pickup: true,
-		// The theme with doubled note values (3/4 with eighths instead of 3/8 with sixteenths).
-		right: "E5e D#5e | E5e D#5e E5e B4e D5e C5e | A4q re C4e E4e A4e | B4q re E4e G#4e B4e | C5q re E4e E5e D#5e | E5e D#5e E5e B4e D5e C5e | A4q re C4e E4e A4e | B4q re E4e C5e B4e | A4hd",
-	},
-	{
-		id: "chopin-preludi",
-		composer: "Frédéric Chopin (Op. 28 No. 4)",
-		minor: true,
-		level: 2,
-		lesson: "keysig",
-		fifths: 1,
-		time: [4, 4],
-		tempo: 56,
-		pickup: true,
-		// The first eight bars of the melody, simplified (the opening upbeat as one quarter),
-		// ending on A. Checked against the public-domain Mutopia edition (Chop-28-4).
-		right: "B4q | B4hd C5q | B4hd C5q | B4hd C5q | B4hd Bb4q | A4hd B4q | A4hd B4q | A4hd B4q | A4hd G#4q | A4w",
-	},
-];
-
 /** Beats (quarter notes) in one bar of a time signature, e.g. [3, 4] -> 3, [6, 8] -> 3. */
 export function barBeats(time) {
 	return (time[0] * 4) / time[1];
@@ -358,11 +285,8 @@ export const FREE_ID = "free";
 /** Progress ids for phrase training, one per level (mode "row"). */
 export const PHRASE_IDS = Object.keys(PHRASE_LEVELS).map((level) => `phrases-${level}`);
 
-export const CATALOG_IDS = {
-	lessons: [...PITCH_LESSONS.map((l) => l.id), FREE_ID, ...PHRASE_IDS],
-	rhythm: RHYTHM_LESSONS.map((l) => l.id),
-	pieces: PIECES.map((p) => p.id),
-};
+/** Progress id for the review of weak notes (src/core/plan.js picks them). */
+export const REVIEW_ID = "review";
 
 /** Key-signature alterations for a number of fifths (-1 = F major, 1 = G major, 2 = D major). */
 export function altersFor(fifths) {
@@ -441,6 +365,21 @@ export function freeLesson(raw) {
 			}
 			return out;
 		},
+	};
+}
+
+// ---- review ------------------------------------------------------------------------------
+/** A lesson object for practice.js from the notes reviewNotes() picked (src/core/plan.js). */
+export function reviewLesson(notes) {
+	const clefs = new Set(notes.map((n) => n.clef));
+	const midis = notes.map(midiOf);
+	const octave = (m) => Math.floor(m / 12) - 1;
+	return {
+		id: REVIEW_ID,
+		staff: clefs.size > 1 ? "grand" : [...clefs][0],
+		modes: ["single", "row", "name"],
+		range: [`C${octave(Math.min(...midis))}`, `B${octave(Math.max(...midis))}`],
+		pool: () => notes,
 	};
 }
 

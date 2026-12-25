@@ -31,8 +31,18 @@ Lessons live in two places:
 
 2. Add the texts in every locale: `lessons.<id>` with `title`, `description` (50 to 160 characters, it is also the search result text), `learn` (an array of short paragraphs) and `hint`; and `slugs.lessons.<id>` (lowercase, ASCII, hyphens).
 3. Add the id to the frozen list in `tests/unit/content.test.mjs` (the test that guards ids).
-4. Sync validation needs no change: the allowed ids come from `CATALOG_IDS` automatically. Instances must deploy the new version before users of that lesson can sync.
+4. Sync validation needs no change: the allowed ids come from `CATALOG_IDS` (`src/content/pieces.js`) automatically. Instances must deploy the new version before users of that lesson can sync.
 5. Run `npm test`, `npm run build` and look at the guide page (`npm run dev`). Run the browser flows and the AAA matrix if the page layout changed.
+
+## Interval and chord lessons
+
+A lesson with `harmony: "interval"` or `harmony: "chord"` shows two or three notes at once. Each item of its pool is `{ key, answer, notes }`, and a chord also has `root` and `quality`:
+
+- `key` names the item in the progress data, so it is permanent.
+- `answer` is the answer in the naming mode; its name comes from `harmony.names.<answer>` in the locale files.
+- `notes` are ordinary staff notes, lowest first. In the playing mode every note must be played, in any order.
+
+`tests/unit/content.test.mjs` recomputes the size of every interval and the notes of every triad.
 
 ## A new practice mode
 

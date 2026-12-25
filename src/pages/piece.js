@@ -16,7 +16,7 @@
 // notes the piece needs beyond its keys are named, with the octave shift as the fix.
 // Control keys (Devices page) start, stop and restart from the instrument; key lights show the
 // next notes on lighted keyboards; the screen stays on while practising.
-import { PIECES, altersFor } from "../content/catalog.js";
+import { altersFor } from "../content/catalog.js";
 import { suggestFingers } from "../core/fingering.js";
 import { PianoKeyboard } from "../core/keyboard.js";
 import { knownKeyboardSize, playableRange } from "../core/keyboard-layout.js";
@@ -37,9 +37,15 @@ import { fullscreenButton } from "./fullscreen.js";
 const ctx = await boot();
 const { t, f, hub, sound, noteNames, cfg, dict } = ctx;
 const root = $("#app-root");
-const original = cfg.data?.piece ? PIECES.find((p) => p.id === cfg.data.piece) : null;
+// The build writes this page's own piece into the page, so the other pieces are not loaded.
+const original = cfg.data?.piece ?? null;
 const lights = new KeyLights(hub);
 const MAX_STRIP_BARS = 64;
+// While practice or Listen runs, only the current line and the next are shown, in shorter lines on
+// phones and tablets, so the score and the keys fit on the screen together.
+const smallScreen = matchMedia("(max-width: 60rem)");
+// A phone on its side has room for one line above the keys.
+const lowScreen = matchMedia("(max-height: 30rem) and (orientation: landscape)");
 
 /** Engine for a built-in piece (own renderer), possibly transposed. */
 function builtInEngine(piece) {
@@ -53,14 +59,22 @@ function builtInEngine(piece) {
 		if (right.length) right[right.length - 1].finger = fingers[i];
 	});
 	const box = $("#score");
-	const lines = systems(piece.right, { alters, left: piece.left });
+	const linesOf = (barsPerLine) => systems(piece.right, { alters, left: piece.left, barsPerLine });
+	const page = linesOf(4);
+	const short = linesOf(2);
 	const title = dict.piecesMeta[piece.id].title;
 	let last = -1;
 	const show = (current) => {
 		last = current;
 		const { scoreNames, scoreFingers } = getSettings();
+		const low = lowScreen.matches;
+		const all = current >= 0 && smallScreen.matches && !low ? short : page;
+		const now = all.findLastIndex((sys) => sys.firstStep <= current);
+		const lines = current < 0 ? all : low ? all.slice(now, now + 1) : all.slice(Math.min(now, Math.max(0, all.length - 2)), now + 2);
+		box.classList.toggle("is-running", current >= 0);
+		document.body.classList.toggle("is-practising", current >= 0);
 		box.innerHTML = lines
-			.map((sys, li) => {
+			.map((sys) => {
 				let step = sys.firstStep;
 				const items = sys.items.map((it) => {
 					if (it.type !== "note") return it;
@@ -76,7 +90,7 @@ function builtInEngine(piece) {
 				return renderStaff({
 					staff: piece.left ? "grand" : "treble",
 					keySig: Object.keys(alters).length ? alters : null,
-					timeSig: li === 0 ? piece.time : null,
+					timeSig: sys.firstBar === 1 ? piece.time : null,
 					items,
 					label: `${title}, ${t("piece.bar", { n: sys.firstBar })}`,
 					barNumber: sys.firstBar,
@@ -103,20 +117,17 @@ async function importedEngine() {
 	const box = el("div", { id: "score", className: "score" });
 	root.before(el("figure", { className: "figure", tabindex: "0" }, box, el("figcaption", { text: rec.name })));
 	if (rec.kind === "midi") {
-		const { parseSmf, toSteps } = await import("../core/smf.js");
-		const parsed = parseSmf(rec.data);
-		const steps = toSteps(parsed).map((s, i) => ({ notes: s.notes, bar: Math.floor(i / 4) + 1, beat: s.ms / 500, iter: i }));
+		// Bars, note values, key and tempo come from the file (src/core/midi-score.js).
+		const [{ parseSmf }, { midiSteps, midiView }] = await Promise.all([import("../core/smf.js"), import("../core/midi-score.js")]);
+		const score = midiSteps(parseSmf(rec.data));
+		if (!score.steps.length) return null;
+		const alters = altersFor(score.fifths);
 		const show = (current) => {
-			const view = steps.slice(Math.max(0, current), Math.max(0, current) + 8).map((s, k) => ({
-				type: "note",
-				value: "q",
-				state: k === 0 && current >= 0 ? "current" : "",
-				notes: s.notes.map((n) => ({ ...spellMidi(n.midi), clef: n.midi >= 60 ? "treble" : "bass", written: [1, 3, 6, 8, 10].includes(n.midi % 12) ? 1 : null })),
-			}));
-			box.innerHTML = renderStaff({ staff: "grand", items: view, label: rec.name });
+			const { items, barNumber } = midiView(score, current);
+			box.innerHTML = renderStaff({ staff: "grand", keySig: score.fifths ? alters : null, timeSig: barNumber === 1 ? score.time : null, items, barNumber, label: `${rec.name}, ${t("piece.bar", { n: barNumber })}`, className: "staff-midi" });
 		};
-		show(0);
-		return { steps, show, name: rec.name };
+		show(-1);
+		return { steps: score.steps, show, alters, tempo: score.tempo, name: rec.name };
 	}
 	box.textContent = t("piece.loadingScore");
 	const { cursorTo, createScore, extractSteps, loadScore, recolor, toBinaryString } = await import("../core/score.js");
@@ -137,7 +148,11 @@ function updatePieceText(piece) {
 
 let teardown = null;
 function start(engine) {
-	teardown?.();
+	if (teardown) {
+		// Stopping the old view draws its score once more, so the new one is drawn after it.
+		teardown();
+		engine.show(-1);
+	}
 	root.replaceChildren();
 	teardown = setup(engine);
 }
@@ -160,7 +175,7 @@ if (original) {
 	}
 	select.value = String(keyOf());
 	const field = el("div", { className: "field" }, el("label", { for: "piece-key", text: t("piece.keyLabel") }), select);
-	$("#piece-text").after(field);
+	$("#piece-text").before(field);
 	const load = async () => {
 		const piece = await inKey(original, keyOf());
 		const engine = builtInEngine(piece);
@@ -174,9 +189,7 @@ if (original) {
 		saveSettings({ pieceKeys: { ...getSettings().pieceKeys, [original.id]: Number(select.value) } });
 		const piece = await inKey(original, Number(select.value));
 		updatePieceText(piece);
-		const engine = builtInEngine(piece);
-		engine.show(-1);
-		start(engine);
+		start(builtInEngine(piece));
 	});
 	await load().catch(() => failed());
 } else {
@@ -333,20 +346,32 @@ function setup({ steps, show, redraw, piece = null, alters = {}, tempo: suggeste
 	const rangeNote = el("p", { className: "notice", hidden: true });
 	const history = piece ? el("section", { "aria-labelledby": "history-h" }) : null;
 	root.append(
-		...[el("h2", { id: "practice-h", text: t("piece.practice") }), howTo(ctx, "piece", dict.howto.piece), modeSet, handSet].filter(Boolean),
-		el("div", { className: "field" }, el("label", { for: "from-bar", text: t("piece.fromBar") }), fromInput),
-		el("div", { className: "field" }, el("label", { for: "to-bar", text: t("piece.toBar") }), toInput),
-		...(strip ? [el("p", { id: "bar-strip-h", className: "hint", text: t("piece.barStrip") }), strip] : []),
-		el("label", { className: "check" }, loop, t("piece.loop")),
-		el("div", { className: "field" }, el("label", { for: "piece-tempo", text: t("piece.tempo") }), tempo, " ", tempoOut),
-		...(speeds ? [speeds] : []),
-		el("div", { className: "actions" }, ...[startBtn, listenBtn, stopBtn, printBtn, fullscreenButton(ctx)].filter(Boolean)),
-		viewSet,
-		status,
-		feedback,
-		rangeNote,
-		kbdBox,
-		...(history ? [history] : []),
+		...[
+			el("h2", { id: "practice-h", text: t("piece.practice") }),
+			el("div", { className: "actions" }, ...[startBtn, listenBtn, stopBtn, fullscreenButton(ctx)].filter(Boolean)),
+			status,
+			feedback,
+			rangeNote,
+			kbdBox,
+			howTo(ctx, "piece", dict.howto.piece),
+			el("h3", { text: t("piece.optionsHeading") }),
+			el(
+				"div",
+				{ className: "piece-options" },
+				el("div", {}, ...[modeSet, handSet].filter(Boolean), el("div", { className: "field" }, el("label", { for: "piece-tempo", text: t("piece.tempo") }), tempo, " ", tempoOut), ...(speeds ? [speeds] : [])),
+				el(
+					"div",
+					{},
+					el("div", { className: "field" }, el("label", { for: "from-bar", text: t("piece.fromBar") }), fromInput),
+					el("div", { className: "field" }, el("label", { for: "to-bar", text: t("piece.toBar") }), toInput),
+					...(strip ? [el("p", { id: "bar-strip-h", className: "hint", text: t("piece.barStrip") }), strip] : []),
+					el("label", { className: "check" }, loop, t("piece.loop")),
+				),
+				viewSet,
+			),
+			el("div", { className: "actions" }, printBtn),
+			history,
+		].filter(Boolean),
 	);
 	const needed = [...new Set(all)].sort((a, b) => a - b);
 	function checkRange() {
@@ -481,6 +506,7 @@ function setup({ steps, show, redraw, piece = null, alters = {}, tempo: suggeste
 		keyboard.clearMarks();
 		lights.clear();
 		keepAwake(false);
+		show(-1);
 	}
 
 	const spbNow = () => 60000 / Number(tempo.value);
@@ -592,6 +618,7 @@ function setup({ steps, show, redraw, piece = null, alters = {}, tempo: suggeste
 			);
 			saveRun({ mode: "tempo", tempo: bpm, score, wrong: c.missed + judged.wrong });
 			session = null;
+			show(-1);
 			keyboard.clearMarks();
 			lights.clear();
 			falling?.stop();
@@ -634,6 +661,9 @@ function setup({ steps, show, redraw, piece = null, alters = {}, tempo: suggeste
 			setTimeout(() => {
 				stopListen = null;
 				keepAwake(false);
+				keyboard.clearMarks();
+				lights.clear();
+				show(-1);
 			}, times[times.length - 1] + spb * 2),
 		);
 		stopListen = () => {
@@ -642,16 +672,25 @@ function setup({ steps, show, redraw, piece = null, alters = {}, tempo: suggeste
 		};
 	}
 
+	/** Bring the score to the top of the screen, if the keys below it would not fit otherwise. */
+	const showStage = () => {
+		if (kbdBox.getBoundingClientRect().bottom > innerHeight || $("#score").getBoundingClientRect().top < 0) $("#score").scrollIntoView({ block: "start" });
+	};
 	const begin = () => {
 		stopAll();
 		sound.unlock();
-		if (value("mode") === "tempo") startTempo();
-		else startWait();
+		if (value("mode") === "tempo") {
+			startTempo();
+			// The first bars are shown during the count-in.
+			show(chosenSteps().own[0].iter);
+		} else startWait();
+		showStage();
 	};
 	startBtn.addEventListener("click", begin);
 	listenBtn.addEventListener("click", () => {
 		sound.unlock();
 		listen();
+		showStage();
 	});
 	stopBtn.addEventListener("click", stopAll);
 	// Control keys on the instrument (Devices page): start or stop, and restart.

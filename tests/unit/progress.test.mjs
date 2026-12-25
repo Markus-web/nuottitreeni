@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CATALOG_IDS } from "../../src/content/catalog.js";
+import { CATALOG_IDS } from "../../src/content/pieces.js";
 import { LIMITS, addPractice, aggregate, emptyProgress, mergeProgress, practiceSummary, pruneDevices, recordPiece, recordRound, validateProgress } from "../../src/core/progress.js";
 
 const DEV_A = "aaaaaaaaaaaaaaaaaaaaaaaaaa";

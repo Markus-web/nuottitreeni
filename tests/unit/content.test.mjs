@@ -3,10 +3,12 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
-import { CATALOG_IDS, KEY_SIGS, PIECES, PITCH_LESSONS, RHYTHM_LESSONS, barBeats, phraseLesson } from "../../src/content/catalog.js";
-import { BOTTOM_LINE } from "../../src/core/explain.js";
+import { KEY_SIGS, PITCH_LESSONS, RHYTHM_LESSONS, barBeats, phraseLesson } from "../../src/content/catalog.js";
+import { CATALOG_IDS, PIECES } from "../../src/content/pieces.js";
+import { nameChord } from "../../src/core/chords.js";
+import { BOTTOM_LINE, staffPosition } from "../../src/core/explain.js";
 import { bars, checkBars, parseMelody, pieceSteps } from "../../src/core/notation.js";
-import { STEPS, hSystemName, letterName, midiOf } from "../../src/core/notes.js";
+import { STEPS, diatonic, hSystemName, letterName, midiOf } from "../../src/core/notes.js";
 
 // Every locale file is checked, so a new translation gets the same tests.
 const localeDir = new URL("../../src/content/locales/", import.meta.url);
@@ -18,20 +20,20 @@ const seq = (start, system) => [0, 2, 4, 6, 8].map((o) => nameAt(start + o, syst
 const spaces = (start, system) => [1, 3, 5, 7].map((o) => nameAt(start + o, system)).join(" ");
 
 test("lesson ids are frozen (progress keys)", () => {
-	assert.deepEqual(PITCH_LESSONS.map((l) => l.id), ["keys", "treble-c4-g4", "treble-c4-c5", "treble-c4-g5", "bass-c3-c4", "bass-f2-c4", "grand", "ledger", "accidentals", "keysig"]);
+	assert.deepEqual(PITCH_LESSONS.map((l) => l.id), ["keys", "treble-c4-g4", "treble-c4-c5", "treble-c4-g5", "bass-c3-c4", "bass-f2-c4", "landmarks", "grand", "ledger", "accidentals", "keysig", "intervals", "triads"]);
 	assert.deepEqual(RHYTHM_LESSONS.map((l) => l.id), ["rhythm-values", "rhythm-rests", "rhythm-meter", "rhythm-play"]);
 	// Pieces may be added (any order), never renamed or removed.
 	const pieceIds = PIECES.map((p) => p.id);
 	for (const id of ["ukko-nooa", "tuiki-tuiki", "maijalla-oli-karitsa", "jaakko-kulta", "oodi-ilolle", "menuetti-g"]) assert.ok(pieceIds.includes(id), `piece ${id}`);
 	// Lesson ids in synced progress: the pitch lessons, free practice and the phrase levels.
-	for (const id of ["free", "phrases-1", "phrases-2", "phrases-3", "phrases-4"]) assert.ok(CATALOG_IDS.lessons.includes(id), id);
+	for (const id of ["free", "phrases-1", "phrases-2", "phrases-3", "phrases-4", "review"]) assert.ok(CATALOG_IDS.lessons.includes(id), id);
 	assert.equal(phraseLesson(2).id, "phrases-2");
 	assert.equal(phraseLesson(9).id, "phrases-1", "an unknown level falls back to level 1");
 });
 
 test("bass lines: complete bars, no rests, every bass note starts with a melody note, bass range", () => {
 	const withBass = PIECES.filter((p) => p.left);
-	assert.deepEqual(withBass.map((p) => p.id).sort(), ["maijalla-oli-karitsa", "oodi-ilolle", "ukko-nooa"]);
+	assert.deepEqual(withBass.map((p) => p.id).sort(), ["aamu-niitylla", "enkeli-taivaan", "heinilla-harkien", "hiljainen-lumisade", "joulupuu", "jouluyo", "largo-uusi-maailma", "lyhty-luolassa", "maijalla-oli-karitsa", "no-onkos-tullut-kesa", "oi-sa-riemuisa", "oodi-ilolle", "porsaita-aidin", "toivioretkella", "ukko-nooa"]);
 	for (const p of withBass) {
 		const left = parseMelody(p.left);
 		assert.deepEqual(checkBars(left, barBeats(p.time), { pickup: p.pickup }), [], `${p.id}: bass bars`);
@@ -106,10 +108,10 @@ test("locales have the same keys and parallel lesson texts", () => {
 });
 
 test("every practice mode has its how-to steps, and worked examples are notes of the lesson", () => {
-	for (const k of ["single", "keys", "row", "ear", "name", "free", "quiz", "tap", "piece"]) assert.ok(Array.isArray(en.howto[k]) && en.howto[k].length >= 3, `howto.${k}`);
+	for (const k of ["single", "keys", "row", "ear", "name", "free", "quiz", "tap", "piece", "harmony", "harmonyName"]) assert.ok(Array.isArray(en.howto[k]) && en.howto[k].length >= 3, `howto.${k}`);
 	for (const l of PITCH_LESSONS) {
-		if (!l.staff) {
-			assert.equal(l.worked, undefined, `${l.id}: no staff, no worked example`);
+		if (!l.staff || l.harmony) {
+			assert.equal(l.worked, undefined, `${l.id}: no single note to work through`);
 			continue;
 		}
 		assert.ok(l.worked, `${l.id} has a worked example`);
@@ -133,7 +135,7 @@ test("slugs are lowercase, unique per locale", () => {
 test("lesson pools stay on the piano and key signatures match", () => {
 	for (const l of PITCH_LESSONS) {
 		for (const ks of l.keySigs ?? [null]) {
-			for (const n of l.pool(ks)) {
+			for (const n of l.pool(ks).flatMap((x) => x.notes ?? [x])) {
 				if (n.octave == null) continue;
 				const m = midiOf(n);
 				assert.ok(m >= 21 && m <= 108, `${l.id} ${m}`);
@@ -169,4 +171,34 @@ test("rhythm quizzes have consistent answers", () => {
 	}
 	const tap = RHYTHM_LESSONS.find((r) => r.id === "rhythm-play");
 	for (const pat of tap.patterns) assert.deepEqual(checkBars(parseMelody(pat), 4), [], pat);
+});
+
+test("landmark notes sit where the text says, in every locale", () => {
+	const at = Object.fromEntries(PITCH_LESSONS.find((l) => l.id === "landmarks").pool().map((n) => [`${n.step}${n.octave}`, staffPosition(n)]));
+	assert.deepEqual(at.G4, { kind: "line", n: 2 });
+	assert.deepEqual(at.F3, { kind: "line", n: 4 });
+	assert.deepEqual(at.C5, { kind: "space", n: 3 });
+	assert.deepEqual(at.C3, { kind: "space", n: 2 });
+	assert.deepEqual(at.C4, { kind: "ledgerBelow", n: 1 });
+	const text = (l) => l.lessons.landmarks.learn.join(" ");
+	for (const part of ["2. viivan alhaalta", "4. viivan molemmin puolin", "3. välissä alhaalta", "2. välissä alhaalta"]) assert.ok(text(fi).includes(part), part);
+	for (const part of ["2nd line from the bottom", "4th line", "3rd space from the bottom", "2nd space from the bottom"]) assert.ok(text(en).includes(part), part);
+});
+
+test("intervals are named by counting letters, triads by root and third", () => {
+	const intervals = PITCH_LESSONS.find((l) => l.id === "intervals").pool();
+	const size = { second: 2, third: 3, fourth: 4, fifth: 5 };
+	for (const { answer, notes, key } of intervals) {
+		assert.equal(diatonic(notes[1]) - diatonic(notes[0]) + 1, size[answer], key);
+		// "Both on lines or both in spaces" is true for thirds and fifths, never for the others.
+		const kinds = notes.map((n) => diatonic(n) % 2);
+		assert.equal(kinds[0] === kinds[1], answer === "third" || answer === "fifth", key);
+		if (answer === "fourth") assert.equal(midiOf(notes[1]) - midiOf(notes[0]), 5, `${key} is a perfect fourth`);
+		if (answer === "fifth") assert.equal(midiOf(notes[1]) - midiOf(notes[0]), 7, `${key} is a perfect fifth`);
+	}
+	assert.deepEqual(new Set(intervals.map((i) => i.answer)), new Set(Object.keys(size)));
+	const triads = PITCH_LESSONS.find((l) => l.id === "triads").pool();
+	assert.deepEqual(triads.map((x) => `${x.root} ${x.quality}`), ["C major", "D minor", "E minor", "F major", "G major", "A minor"]);
+	for (const x of triads) assert.deepEqual(nameChord(x.notes.map(midiOf)), { root: midiOf(x.notes[0]) % 12, quality: x.quality, inversion: 0 });
+	for (const group of [intervals, triads]) assert.equal(new Set(group.map((x) => x.key)).size, group.length, "keys are unique");
 });
