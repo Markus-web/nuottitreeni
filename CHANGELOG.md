@@ -4,6 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- The browser tests can run in parts at the same time: `node tests/browser/run.mjs --no-build --shard 1/4`.
+
+### Security
+
+- Development tools: `ws` 8.23.4 fixes four denial-of-service advisories (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). An override in `package.json` holds it until Wrangler brings the fixed version. The app itself does not use `ws`. Wrangler 4.173.1, Lighthouse 13.8.0, axe-core 4.14.1 and playwright-core 1.66.0.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added
