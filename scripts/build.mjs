@@ -57,7 +57,8 @@ for (const l of locales) dicts[l] = (await import(pathToFileURL(join(src, "conte
 const enDict = dicts.en ?? (await import(pathToFileURL(join(src, "content/locales/en.js")).href)).default;
 const { makeT } = await import("../src/core/i18n.js");
 const { makeSite, INDEXABLE } = await import("../src/content/site.js");
-const { PIECES, PITCH_LESSONS, RHYTHM_LESSONS } = await import("../src/content/catalog.js");
+const { PITCH_LESSONS, RHYTHM_LESSONS } = await import("../src/content/catalog.js");
+const { PIECES } = await import("../src/content/pieces.js");
 const { PHOTOS, PHOTO_WIDTHS } = await import("../src/content/photos.js");
 const { toMusicXml } = await import("../src/core/notation.js");
 const { layout } = await import("../src/templates/layout.js");
@@ -187,7 +188,7 @@ const assets = { css: cssUrl, themeJs, preloadFonts, entries, localeChunks, icon
 const paths = {};
 for (const l of locales) {
 	paths[l] = { lesson: {}, rhythm: {}, piece: {} };
-	for (const k of ["home", "practice", "freePractice", "phrases", "speed", "explore", "rhythmPractice", "pieces", "myPiece", "log", "devices", "settings", "glossary", "help", "about", "privacy", "accessibility", "licenses", "stream"]) paths[l][k] = site.path(k, l);
+	for (const k of ["home", "practice", "freePractice", "phrases", "speed", "explore", "review", "rhythmPractice", "pieces", "myPiece", "log", "devices", "settings", "glossary", "help", "about", "privacy", "accessibility", "licenses", "stream"]) paths[l][k] = site.path(k, l);
 	for (const x of PITCH_LESSONS) paths[l].lesson[x.id] = site.path("lesson", l, x.id);
 	for (const x of RHYTHM_LESSONS) paths[l].rhythm[x.id] = site.path("rhythm", l, x.id);
 	for (const x of PIECES) paths[l].piece[x.id] = site.path("piece", l, x.id);
@@ -206,6 +207,7 @@ for (const loc of locales) {
 		["phrases", P.phrasesPage(ctx)],
 		["speed", P.speedPage(ctx)],
 		["explore", P.explorePage(ctx)],
+		["review", P.reviewPage(ctx)],
 		["rhythmPractice", P.rhythmPracticePage(ctx)],
 		["pieces", P.piecesPage(ctx)],
 		...PIECES.map((p) => ["piece", P.piecePage(ctx, p)]),

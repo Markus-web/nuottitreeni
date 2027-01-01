@@ -15,6 +15,7 @@ export const PAGE_KEYS = [
 	"phrases",
 	"speed",
 	"explore",
+	"review",
 	"rhythmPractice",
 	"pieces",
 	"piece",

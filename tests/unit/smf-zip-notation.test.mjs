@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PIECES } from "../../src/content/catalog.js";
+import { PIECES } from "../../src/content/pieces.js";
+import { midiSteps } from "../../src/core/midi-score.js";
 import { melodySteps, parseMelody, toMusicXml, toStaffItems } from "../../src/core/notation.js";
-import { encodeSmf, noteRange, parseSmf, tickToMs, toSteps } from "../../src/core/smf.js";
+import { encodeSmf, noteRange, parseSmf, tickToMs } from "../../src/core/smf.js";
 import { crc32, zipStore } from "../../src/core/zip.js";
 
 test("SMF writer and reader round-trip", () => {
@@ -18,9 +19,7 @@ test("SMF writer and reader round-trip", () => {
 	const parsed = parseSmf(encodeSmf(events, 0));
 	assert.equal(parsed.ppq, 480);
 	assert.deepEqual(noteRange(parsed), { min: 60, max: 67, count: 3 });
-	const steps = toSteps(parsed, { groupMs: 40 });
-	assert.deepEqual(steps.map((s) => s.notes.map((n) => n.midi)), [[60, 64], [67]]);
-	assert.ok(Math.abs(steps[1].ms - 1000) < 3);
+	assert.ok(Math.abs(tickToMs(parsed.tracks[0].notes[2].tick, 480, parsed.tempos) - 1000) < 3);
 });
 
 test("SMF reader handles format 1, running status and tempo changes", () => {
@@ -36,8 +35,7 @@ test("SMF reader handles format 1, running status and tempo changes", () => {
 	assert.equal(parsed.tracks[1].notes.length, 2);
 	assert.equal(tickToMs(480, 480, parsed.tempos), 500);
 	assert.equal(tickToMs(960, 480, parsed.tempos), 1500, "second beat at 60 BPM");
-	const steps = toSteps(parsed);
-	assert.deepEqual(steps[0].notes.map((n) => [n.midi, n.hand]), [[48, "left"], [72, "right"]]);
+	assert.deepEqual(midiSteps(parsed).steps[0].notes.map((n) => [n.midi, n.hand]), [[48, "left"], [72, "right"]]);
 });
 
 test("SMF reader rejects garbage", () => {

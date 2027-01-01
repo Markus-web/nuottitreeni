@@ -4,6 +4,8 @@
 //
 // Usage: node tests/browser/run.mjs [--only flows,aaa,seo,lighthouse,template] [--no-build]
 //        [--grep text]   (only flows and AAA pages whose name contains the text)
+//        [--shard I/N]   (part I of N of the flows and AAA pages, I from 1: build once, then run the parts
+//        at the same time with --no-build; each has its own server and artifacts/shard-I)
 // AAA paths ending in a #hash run with settings on (SETTINGS_BY_HASH): note colours, finger
 // colours with falling-note labels, names on black keys.
 // Needs: npm ci --prefix tests/browser --ignore-scripts, and Chromium (CHROMIUM_PATH, default
@@ -11,7 +13,8 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { PIECES, PITCH_LESSONS, RHYTHM_LESSONS } from "../../src/content/catalog.js";
+import { PITCH_LESSONS, RHYTHM_LESSONS } from "../../src/content/catalog.js";
+import { PIECES } from "../../src/content/pieces.js";
 import en from "../../src/content/locales/en.js";
 import fi from "../../src/content/locales/fi.js";
 import { animations, axe, designSlop, focusRings, presentation, reflow, skipLink, structure, targets, textSpacing } from "./lib/checks.mjs";
@@ -31,7 +34,18 @@ const SETTINGS_BY_HASH = {
 	"#black-names": { namesOnBlackKeys: true },
 };
 const grep = args.includes("--grep") ? args[args.indexOf("--grep") + 1] : "";
-const artifacts = join(ROOT, "tests/browser/artifacts");
+const shardArg = args.includes("--shard") ? args[args.indexOf("--shard") + 1] : "1/1";
+const [shard, shards] = shardArg.split("/").map(Number);
+if (!(Number.isInteger(shard) && Number.isInteger(shards) && shard >= 1 && shard <= shards)) {
+	console.error("--shard needs I/N with I from 1 to N, for example 2/4");
+	process.exit(2);
+}
+if (shards > 1 && !args.includes("--no-build")) {
+	console.error("--shard needs --no-build: parts that build at the same time overwrite each other");
+	process.exit(2);
+}
+const mine = (_, i) => i % shards === shard - 1;
+const artifacts = join(ROOT, "tests/browser/artifacts", shards > 1 ? `shard-${shard}` : "");
 rmSync(artifacts, { recursive: true, force: true });
 mkdirSync(join(artifacts, "shots"), { recursive: true });
 const CHROMIUM = process.env.CHROMIUM_PATH || "/usr/bin/chromium";
@@ -44,7 +58,7 @@ function record(group, name, problems, extra = {}) {
 }
 
 if (!args.includes("--no-build")) build();
-const server = await startServer();
+const server = await startServer({ port: 8797 + shard - 1 });
 const browser = await chromium.launch({ executablePath: CHROMIUM });
 const contexts = [];
 const openPages = [];
@@ -71,8 +85,7 @@ async function closeContexts() {
 try {
 	// ---- flows ------------------------------------------------------------------------
 	if (only.includes("flows")) {
-		for (const [name, fn] of Object.entries(flows(open))) {
-			if (!name.includes(grep)) continue;
+		for (const [name, fn] of Object.entries(flows(open)).filter(([name]) => name.includes(grep)).filter(mine)) {
 			openPages.length = 0;
 			try {
 				await fn({ base: server.base });
@@ -96,6 +109,9 @@ try {
 			"/harjoitus/?l=keys&m=single",
 			"/harjoitus/?l=treble-c4-c5&m=name",
 			"/harjoitus/?l=treble-c4-c5&m=name#note-colors",
+			"/harjoitus/?l=intervals&m=single",
+			"/harjoitus/?l=triads&m=name",
+			"/kertaus/",
 			"/vapaa-harjoitus/",
 			"/fraasit/",
 			"/fraasit/?level=4",
@@ -111,6 +127,7 @@ try {
 			`/kappaleet/${fi.slugs.pieces["ukko-nooa"]}/#note-colors`,
 			`/kappaleet/${fi.slugs.pieces["ukko-nooa"]}/#finger-colors`,
 			`/kappaleet/${fi.slugs.pieces["oodi-ilolle"]}/`,
+			`/kappaleet/${fi.slugs.pieces["lyhty-luolassa"]}/`,
 			"/paivakirja/",
 			"/laitteet/",
 			"/asetukset/",
@@ -129,7 +146,7 @@ try {
 			{ theme: "dark", width: 320, deep: false },
 			{ theme: "light", width: 320, deep: true },
 		];
-		for (const path of [...fiPaths, ...enPaths].filter((p) => p.includes(grep))) {
+		for (const path of [...fiPaths, ...enPaths].filter((p) => p.includes(grep)).filter(mine)) {
 			for (const c of combos) {
 				const settings = SETTINGS_BY_HASH[path.slice(path.indexOf("#"))] ?? null;
 				const page = await open(path, { theme: c.theme, width: c.width, height: 800, locale: path.startsWith("/en/") ? "en-GB" : "fi-FI", mode: "prompt", settings });

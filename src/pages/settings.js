@@ -1,7 +1,7 @@
 // Settings: sound, display, language, data export/import/delete, optional sync, offline status.
 // Destructive actions (replace on import, delete local data, delete server data) use an
 // in-page confirmation step (WCAG 3.3.6). Export/import use the progress v1 format.
-import { CATALOG_IDS } from "../content/catalog.js";
+import { CATALOG_IDS } from "../content/pieces.js";
 import { aggregate, mergeProgress, pruneDevices, validateProgress } from "../core/progress.js";
 import { clearAll, getJson, getProgress, getSettings, saveProgress, saveSettings, setJson } from "../core/store.js";
 import * as icons from "../content/icons.js";

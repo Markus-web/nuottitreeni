@@ -1,7 +1,8 @@
 // Page bodies for every route. Each function returns { key, id?, title, description, body,
 // entry, index, crumbs?, jsonLd?, data?, twin? }; layout.js wraps it into a full document.
 // Text comes from the locale files, examples are pre-rendered with the shared staff renderer.
-import { KEY_SIGS, PIECES, PITCH_LESSONS, RHYTHM_LESSONS, altersFor } from "../content/catalog.js";
+import { KEY_SIGS, PITCH_LESSONS, RHYTHM_LESSONS, altersFor } from "../content/catalog.js";
+import { PIECES } from "../content/pieces.js";
 import legal, { UPDATED } from "../content/legal.js";
 import { LICENSES } from "../content/licenses.js";
 import { PHOTO_ASPECT, PHOTO_WIDTHS, PHOTOS } from "../content/photos.js";
@@ -10,12 +11,12 @@ import { bars, parseMelody, systems, toStaffItems } from "../core/notation.js";
 import { noteName } from "../core/notes.js";
 import { renderStaff } from "../core/staff.js";
 import { workedExample } from "../core/worked-example.js";
-import { pieceCaption, pieceTextLines } from "../core/piece-text.js";
+import { composerName, pieceCaption, pieceTextLines } from "../core/piece-text.js";
 import { esc } from "./layout.js";
 import { arrowLeft, arrowRight, bookOpen, ear, metronome, musicNote, musicNotes, notebook, pianoKeys, shuffle, textAa } from "../content/icons.js";
 import { svgIcon } from "../core/icon.js";
 
-const MODE_ICONS = { single: musicNote, row: musicNotes, ear, name: textAa, quiz: musicNote, tap: pianoKeys };
+const MODE_ICONS = { harmony: musicNotes, harmonyName: textAa, single: musicNote, row: musicNotes, ear, name: textAa, quiz: musicNote, tap: pianoKeys };
 
 const para = (texts) => texts.map((p) => `<p>${esc(p)}</p>`).join("\n");
 
@@ -60,13 +61,14 @@ function lessonFigure(ctx, lesson) {
 		return `<figure class="figure" tabindex="0">${kb}<figcaption>${esc(t("guide.keysExample"))}</figcaption></figure>`;
 	}
 	const notes = lesson.example ? lesson.example() : lesson.pool(lesson.keySigs?.[0]);
-	const names = exampleNames(notes, sys);
+	// Interval and chord lessons show groups of notes, named by their notes.
+	const names = lesson.harmony ? notes.map((g) => exampleNames(g.notes, sys).join("+")) : exampleNames(notes, sys);
 	const keySig = lesson.exampleKeySig ? KEY_SIGS[lesson.exampleKeySig].alters : null;
 	const caption = t("guide.exampleLabel", { names: names.join(", ") });
 	const svg = renderStaff({
 		staff: lesson.staff,
 		keySig,
-		items: notes.map((n, i) => ({ type: "note", value: "q", notes: [n], label: names[i] })),
+		items: notes.map((n, i) => ({ type: "note", value: "q", notes: n.notes ?? [n], label: lesson.harmony ? undefined : names[i] })),
 		label: caption,
 		scale: 1.15,
 	});
@@ -118,13 +120,20 @@ export function homePage(ctx) {
 		jsonLd: [appLd],
 		body: `<h1>${esc(t("home.title"))}</h1>
 <p class="lead">${esc(t("home.intro"))}</p>
+<section class="returning-only" aria-labelledby="today-h" data-section="lessons"><h2 id="today-h">${esc(t("home.todayHeading"))}</h2>
+<p>${esc(t("home.todayIntro"))}</p>
+<ol class="today" id="today-list"></ol>
+<p id="today-done" role="status"></p></section>
+<div class="newcomer-only">
+<p><a class="btn btn-primary" href="${site.path("lesson", loc, PITCH_LESSONS[0].id)}">${svgIcon(arrowRight)}${esc(t("home.step2Link"))}</a></p>
 <section aria-labelledby="start-h" data-section="lessons"><h2 id="start-h">${esc(t("home.startHeading"))}</h2>
 <ol class="steps">
 <li><h3>${esc(t("home.step1Title"))}</h3><p>${esc(t("home.step1"))}</p></li>
-<li><h3>${esc(t("home.step2Title"))}</h3><p>${esc(t("home.step2"))}</p><p><a class="btn btn-primary" href="${site.path("lesson", loc, PITCH_LESSONS[0].id)}">${svgIcon(arrowRight)}${esc(t("home.step2Link"))}</a></p></li>
+<li><h3>${esc(t("home.step2Title"))}</h3><p>${esc(t("home.step2"))}</p></li>
 <li><h3>${esc(t("home.step3Title"))}</h3><p>${esc(t("home.step3"))}</p></li>
 </ol></section>
 ${photo(ctx, "keys")}
+</div>
 <section aria-labelledby="practice-h"><h2 id="practice-h">${svgIcon(notebook, "section-icon")}${esc(t("home.practiceHeading"))}</h2>
 <p id="practice-summary">${esc(t("home.practiceEmpty"))}</p></section>
 <section aria-labelledby="pitch-h" data-section="lessons"><h2 id="pitch-h">${svgIcon(bookOpen, "section-icon")}${esc(t("home.pitchHeading"))}</h2>
@@ -135,6 +144,7 @@ ${photo(ctx, "keys")}
 <p>${esc(t("home.moreIntro"))}</p>
 <ul class="cards">${[
 	["freePractice", "free"],
+	["review", "review"],
 	["phrases", "phrases"],
 	["speed", "speed"],
 	["explore", "explore"],
@@ -158,7 +168,11 @@ export function lessonPage(ctx, lesson, index) {
 	const next = PITCH_LESSONS[index + 1];
 	const practice = site.path("practice", loc);
 	const modes = lesson.modes
-		.map((m) => `<li><a class="btn${m === "single" ? " btn-primary" : ""}" href="${practice}?l=${lesson.id}&amp;m=${m}">${svgIcon(MODE_ICONS[m])}${esc(t(`modes.${m}.label`))}</a><p class="hint">${esc(t(`modes.${m}.description`))}</p></li>`)
+		.map((m) => {
+			// Interval and chord lessons use the same two modes with their own words.
+			const text = lesson.harmony ? (m === "name" ? "harmonyName" : "harmony") : m;
+			return `<li><a class="btn${m === "single" ? " btn-primary" : ""}" href="${practice}?l=${lesson.id}&amp;m=${m}">${svgIcon(MODE_ICONS[text])}${esc(t(`modes.${text}.label`))}</a><p class="hint">${esc(t(`modes.${text}.description`))}</p></li>`;
+		})
 		.join("");
 	const crumbs = [
 		{ name: t("common.home"), href: site.path("home", loc) },
@@ -283,7 +297,7 @@ ${extra}`,
 }
 
 export function practicePage(ctx) {
-	return shell(ctx, "practice", "practice", ctx.t("drill.titleSuffix"));
+	return { ...shell(ctx, "practice", "practice", ctx.t("drill.titleSuffix")), bodyClass: "is-drill" };
 }
 export function freePracticePage(ctx) {
 	return shell(ctx, "freePractice", "practice", ctx.t("free.title"), ctx.t("free.intro"));
@@ -296,6 +310,9 @@ export function speedPage(ctx) {
 }
 export function explorePage(ctx) {
 	return shell(ctx, "explore", "explore", ctx.t("explore.title"), ctx.t("explore.intro"));
+}
+export function reviewPage(ctx) {
+	return shell(ctx, "review", "practice", ctx.t("review.title"), ctx.t("review.intro"));
 }
 export function rhythmPracticePage(ctx) {
 	return shell(ctx, "rhythmPractice", "rhythm", ctx.t("home.rhythmHeading"));
@@ -392,7 +409,7 @@ export function piecePage(ctx, piece) {
 		index: true,
 		crumbs,
 		twin: (l) => site.path("piece", l, piece.id),
-		data: { piece: piece.id },
+		data: { piece },
 		jsonLd: [
 			{
 				"@context": "https://schema.org",
@@ -404,17 +421,17 @@ export function piecePage(ctx, piece) {
 				inLanguage: loc,
 				isAccessibleForFree: true,
 				author: author(ctx.cfg),
-				about: { "@type": "MusicComposition", name: m.title, composer: { "@type": "Person", name: piece.composer } },
+				about: { "@type": "MusicComposition", name: m.title, ...(piece.folk ? {} : { composer: { "@type": piece.original ? "Organization" : "Person", name: piece.composer } }) },
 			},
 			breadcrumbLd(ctx, crumbs),
 		],
 		body: `<h1 id="page-title" tabindex="-1">${esc(m.title)}</h1>
 <p class="lead">${esc(m.description)}</p>
-<p class="meta-line">${esc(t("pieces.composer", { name: piece.composer }))}. ${esc(t("pieces.level", { n: piece.level }))}. <a href="${site.path("lesson", loc, piece.lesson)}">${esc(t("pieces.after", { title: dict.lessons[piece.lesson].title }))}</a></p>
+<p class="meta-line">${esc(piece.original ? t("pieces.original") : t(piece.folk ? "pieces.origin" : "pieces.composer", { name: composerName(piece, dict) }))}. ${esc(t("pieces.level", { n: piece.level }))}. <a href="${site.path("lesson", loc, piece.lesson)}">${esc(t("pieces.after", { title: dict.lessons[piece.lesson].title }))}</a></p>
 <figure class="figure" tabindex="0" id="score-figure"><div id="score" class="score-systems">${renderSystems(ctx, piece)}</div><figcaption>${esc(figure)}</figcaption></figure>
-<details id="piece-text"><summary>${esc(t("piece.asText"))}</summary><ol class="results">${pieceText(ctx, piece)}</ol></details>
 <noscript><p class="notice">${esc(t("common.noscript"))}</p></noscript>
-<div id="app-root"></div>`,
+<div id="app-root" class="piece-root"></div>
+<details id="piece-text"><summary>${esc(t("piece.asText"))}</summary><ol class="results">${pieceText(ctx, piece)}</ol></details>`,
 	};
 }
 

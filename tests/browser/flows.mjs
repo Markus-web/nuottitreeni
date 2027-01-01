@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PIECES } from "../../src/content/catalog.js";
+import { PIECES } from "../../src/content/pieces.js";
 import { pieceSteps, toMusicXml } from "../../src/core/notation.js";
 import { midiOf, parseNoteKey } from "../../src/core/notes.js";
 import { encodeSmf } from "../../src/core/smf.js";
@@ -128,7 +128,7 @@ export function flows(open) {
 			assert.equal(await page.locator("#score .st-label").count(), 38, "a name under every note of Ukko Nooa");
 			assert.equal(await page.locator("#score .st-finger").first().textContent(), "1");
 			await page.waitForSelector("canvas.falling");
-			await page.click("text=Kuuntele >> nth=-1");
+			await page.click(".actions button:has-text('Kuuntele')");
 			await page.waitForTimeout(400);
 			await page.click("text=Pysäytä");
 			await page.emulateMedia({ media: "print" });
@@ -158,10 +158,123 @@ export function flows(open) {
 			await tap.click(".actions .btn-primary");
 			await tap.waitForSelector(".results li", { timeout: 15000 });
 		},
+		"home: a newcomer sees the first steps, later visits today's practice": async () => {
+			const page = await open("/", { mode: "granted" });
+			assert.equal(await page.isVisible("#start-h"), true);
+			assert.equal(await page.isVisible("#today-h"), false);
+			const lessons = { keys: { single: { rounds: 1, best: 95, last: 95, lastAt: 1, notes: {} } }, "treble-c4-g4": { single: { rounds: 1, best: 95, last: 95, lastAt: 1, notes: { D4: { a: 5, w: 3, t: [900] }, E4: { a: 5, w: 0, t: [900] } } } } };
+			await page.evaluate((l) => localStorage.setItem("nt.v1.progress", JSON.stringify({ v: 1, devices: { cccccccccccccccccccccccccc: { updatedAt: 1, lessons: l, rhythm: {}, pieces: {}, practice: {} } } })), lessons);
+			await page.reload();
+			await page.waitForSelector("#today-list li:nth-child(4)");
+			assert.equal(await page.isVisible("#start-h"), false);
+			assert.match(await page.textContent("#today-list li:nth-child(2)"), /Oikea käsi: C:stä seuraavaan C:hen/);
+			await page.click("#today-list li:nth-child(1) a");
+			await page.waitForSelector("section.question[data-key]");
+			const seen = new Set();
+			for (let i = 1; i <= 20; i++) {
+				await waitCount(page, i);
+				const key = await page.getAttribute("section.question", "data-key");
+				seen.add(key);
+				await press(page, keyToMidi(key));
+			}
+			await page.waitForSelector("#summary-h");
+			assert.deepEqual([...seen].sort(), ["D4", "E4"], "the review asks only notes already met");
+			await page.goto(new URL("/", page.url()).href);
+			await page.waitForSelector("#today-list li:nth-child(1)[data-done='true']");
+		},
+		"review: nothing to review yet": async () => {
+			const page = await open("/kertaus/", { mode: "granted" });
+			await page.waitForSelector("text=Kerrattavaa ei ole vielä");
+		},
+		"intervals: play both notes one by one, a miss is explained": async () => {
+			const page = await open("/harjoitus/?l=intervals&m=single", { mode: "granted" });
+			await page.waitForSelector("section.question[data-key]");
+			await press(page, 21);
+			await page.waitForSelector(".feedback .bad");
+			assert.match(await page.textContent(".feedback"), /Laske nimet molemmat mukaan lukien/);
+			for (let i = 1; i <= 20; i++) {
+				await waitCount(page, i);
+				const [answer, step] = (await page.getAttribute("section.question", "data-key")).split("-");
+				const low = "CDEFGAB".indexOf(step);
+				const whites = [60, 62, 64, 65, 67, 69, 71, 72];
+				await press(page, whites[low]);
+				await press(page, whites[low + ["second", "third", "fourth", "fifth"].indexOf(answer) + 1]);
+			}
+			await page.waitForSelector("#summary-h");
+			assert.match(await page.textContent("dl.facts"), /95/);
+		},
+		"chords: name a triad with the buttons": async () => {
+			const page = await open("/harjoitus/?l=triads&m=name", { mode: "unsupported" });
+			await page.waitForSelector("section.question[data-key]");
+			assert.deepEqual(await page.locator(".answers .answer").allTextContents(), ["C-duuri", "d-molli", "e-molli", "F-duuri", "G-duuri", "a-molli"]);
+			for (let i = 1; i <= 20; i++) {
+				await waitCount(page, i);
+				await page.click(`.answers [data-answer="${await page.getAttribute("section.question", "data-key")}"]`);
+			}
+			await page.waitForSelector("#summary-h");
+			assert.match(await page.textContent("dl.facts"), /100/);
+		},
+		"touch: two fingers hold two keys, and a tap does not move the keyboard": async () => {
+			const page = await open("/harjoitus/?l=triads&m=single", { mode: "unsupported", width: 390, height: 844 });
+			await page.waitForSelector(".kbd .key[data-midi='60']");
+			const result = await page.evaluate(() => {
+				const key = (m) => document.querySelector(`.kbd .key[data-midi='${m}']`);
+				const fire = (type, m, id) => (type === "pointerup" ? window : key(m)).dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, pointerType: "touch" }));
+				const scroll = document.querySelector("#app-root > div .kbd-scroll");
+				const left = scroll.scrollLeft;
+				fire("pointerdown", 60, 1);
+				fire("pointerdown", 67, 2);
+				const both = [60, 67].map((m) => key(m).classList.contains("is-on"));
+				fire("pointerup", 60, 1);
+				const after = [60, 67].map((m) => key(m).classList.contains("is-on"));
+				fire("pointerup", 67, 2);
+				return { both, after, moved: scroll.scrollLeft !== left };
+			});
+			assert.deepEqual(result, { both: [true, true], after: [false, true], moved: false });
+		},
+		"small screens: the note to read and the keys are on the first screen": async () => {
+			for (const [width, height] of [[320, 640], [390, 660], [844, 390], [820, 1180], [1280, 900]]) {
+				const page = await open("/harjoitus/?l=treble-c4-g4&m=single", { mode: "prompt", width, height });
+				await page.waitForSelector("section.question[data-key] svg");
+				const bottom = await page.locator(".kbd").first().evaluate((el) => el.getBoundingClientRect().bottom);
+				assert.ok(bottom <= height, `${width}x${height}: the keys end at ${Math.round(bottom)}`);
+			}
+		},
+		"small screens: score and keys stay together while a piece runs": async () => {
+			for (const [width, height] of [[390, 700], [844, 390], [820, 1180], [1280, 900]]) {
+				const page = await open("/kappaleet/ukko-nooa/", { mode: "granted", width, height });
+				await page.waitForSelector("#app-root .kbd");
+				await page.click(".actions .btn-primary");
+				await page.waitForSelector("#score.is-running .is-current");
+				assert.equal(await page.locator("#score svg").count(), height > 400 ? 2 : 1, "the current line, and the next when there is room");
+				const box = await page.evaluate(() => ({ note: document.querySelector("#score .is-current").getBoundingClientRect().top, keys: document.querySelector("#app-root .kbd").getBoundingClientRect().bottom, wide: document.querySelector("#score svg").getBoundingClientRect().right }));
+				assert.ok(box.note >= 0 && box.keys <= height, `${width}x${height}: note at ${Math.round(box.note)}, keys end at ${Math.round(box.keys)}`);
+				assert.ok(box.wide <= width, `${width}: the line fits the width`);
+				await page.click("text=Pysäytä");
+				assert.equal(await page.locator("#score svg").count(), 3, "the whole score again");
+			}
+		},
+		"pieces: a MIDI file keeps its bars, note values and tempo": async () => {
+			const vlq = (n) => (n > 127 ? [(n >> 7) | 0x80, n & 0x7f] : [n]);
+			const track = [0, 0xff, 0x58, 4, 3, 2, 24, 8, 0, 0xff, 0x59, 2, 1, 0, 0, 0xff, 0x51, 3, 0x0b, 0x71, 0xb0];
+			for (const [midi, beats] of [[67, 1], [66, 2], [62, 3]]) track.push(0, 0x90, midi, 80, ...vlq(beats * 480), 0x80, midi, 0);
+			track.push(0, 0xff, 0x2f, 0);
+			const file = join(tmp, "waltz.mid");
+			writeFileSync(file, Buffer.from([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0, 0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, track.length, ...track]));
+			const page = await open("/kappaleet/", { mode: "granted" });
+			await page.setInputFiles("#import-file", file);
+			await page.waitForSelector("#score svg .st-time");
+			assert.deepEqual(await page.locator("#score .st-time").allTextContents(), ["3", "4", "3", "4"]);
+			assert.equal(await page.inputValue("#to-bar"), "2");
+			assert.equal(await page.inputValue("#piece-tempo"), "60", "75 % of 80 beats per minute");
+			await page.click(".actions .btn-primary");
+			for (const m of [67, 66, 62]) await press(page, m);
+			await page.waitForFunction(() => /Valmis/.test(document.querySelector(".feedback")?.textContent || ""));
+		},
 		"piece: Ukko Nooa in wait mode": async () => {
 			const page = await open("/kappaleet/ukko-nooa/", { mode: "granted" });
 			await page.waitForSelector("#score svg", { timeout: 15000 });
-			await page.click("text=Harjoittele >> nth=-1");
+			await page.click(".actions .btn-primary");
 			// Both hands (Ukko Nooa has a bass line since 1.3.0): every note of every step.
 			const steps = pieceSteps(PIECES.find((p) => p.id === "ukko-nooa"));
 			for (const s of steps) for (const n of s.notes) await press(page, n.midi);
@@ -394,7 +507,7 @@ export function flows(open) {
 			await page.waitForSelector("#score svg .st-barnum");
 			assert.equal(await page.locator("#score svg").nth(1).locator(".st-barnum").textContent(), "5", "bar numbers on each line");
 			await page.check("input[name='hands'][value='right']");
-			await page.click("text=Harjoittele >> nth=-1");
+			await page.click(".actions .btn-primary");
 			await press(page, 60);
 			await page.waitForFunction(() => window.__fakeMidi.sent.some((m) => m[0] === 0x90 && m[1] === 48), null, { timeout: 3000 });
 			assert.ok(!(await page.evaluate(() => window.__fakeMidi.sent.some((m) => m[0] === 0x90 && m[1] === 60))), "the player's own note is not sent back");
@@ -402,7 +515,7 @@ export function flows(open) {
 		"piece: Listen goes to the MIDI output and Stop silences it": async () => {
 			const page = await open("/kappaleet/tuiki-tuiki-tahtonen/", { mode: "granted", settings: { midiOut: "fake-out" } });
 			await page.waitForSelector("#score svg");
-			await page.click("text=Kuuntele >> nth=-1");
+			await page.click(".actions button:has-text('Kuuntele')");
 			await page.waitForFunction(() => window.__fakeMidi.sent.some((m) => m[0] === 0x90 && m[1] === 60), null, { timeout: 3000 });
 			await page.click("text=Pysäytä");
 			await page.waitForFunction(() => window.__fakeMidi.sent.some((m) => m[0] === 0x80 && m[1] === 60), null, { timeout: 3000 });
@@ -415,7 +528,7 @@ export function flows(open) {
 			await page.click("button[aria-label='Tahti 1']");
 			assert.equal(await page.inputValue("#to-bar"), "1");
 			await page.fill("#piece-tempo", "160");
-			await page.click("text=Harjoittele >> nth=-1");
+			await page.click(".actions .btn-primary");
 			await page.waitForFunction(() => /Ajallaan \d+, aikaisin/.test(document.querySelector(".feedback")?.textContent || ""), null, { timeout: 15000 });
 			assert.match(await page.textContent(".feedback"), /Pisteet: 0\/100/);
 			await page.waitForSelector("text=Viimeiset harjoitukset");
@@ -472,7 +585,7 @@ export function flows(open) {
 		"wake lock and full screen while a piece runs": async () => {
 			const page = await open(`/kappaleet/${"ukko-nooa"}/`, { mode: "granted" });
 			await page.waitForSelector("#score svg");
-			await page.click("text=Harjoittele >> nth=-1");
+			await page.click(".actions .btn-primary");
 			await page.waitForFunction(() => window.__fakeWake.log.includes("request"));
 			await page.click("text=Pysäytä");
 			await page.waitForFunction(() => window.__fakeWake.log.includes("release"));
@@ -482,7 +595,7 @@ export function flows(open) {
 		"key lights: the next note goes to the output on the chosen channel": async () => {
 			const page = await open(`/kappaleet/${"ukko-nooa"}/`, { mode: "granted", settings: { midiOut: "fake-out", keyLights: { on: true, channel: 4 } } });
 			await page.waitForSelector("#score svg");
-			await page.click("text=Harjoittele >> nth=-1");
+			await page.click(".actions .btn-primary");
 			await page.waitForFunction(() => window.__fakeMidi.sent.some((m) => m[0] === 0x93 && m[1] === 60 && m[2] === 1));
 			await page.click("text=Pysäytä");
 			await page.waitForFunction(() => window.__fakeMidi.sent.some((m) => m[0] === 0x83 && m[1] === 60));
@@ -490,7 +603,7 @@ export function flows(open) {
 		"colours by finger, the old true setting, names on black keys": async () => {
 			const page = await open(`/kappaleet/${"ukko-nooa"}/`, { mode: "granted", settings: { noteColors: "fingers", namesOnBlackKeys: true } });
 			await page.waitForSelector("#score svg");
-			await page.click("text=Harjoittele >> nth=-1");
+			await page.click(".actions .btn-primary");
 			await page.waitForSelector(".key.is-target[data-finger]");
 			assert.match(await page.locator(".key.is-target[data-finger]").first().evaluate((el) => getComputedStyle(el).boxShadow), /inset/);
 			assert.equal(await page.locator(".key-black .key-name").first().isVisible(), true, "black-key names show");
@@ -529,7 +642,7 @@ export function flows(open) {
 		"piece: the start button restarts while practice runs": async () => {
 			const page = await open(`/kappaleet/${"ukko-nooa"}/`, { mode: "granted" });
 			await page.waitForSelector("#score svg");
-			await page.click("text=Harjoittele >> nth=-1");
+			await page.click(".actions .btn-primary");
 			await page.waitForSelector("button:has-text('Aloita alusta')");
 			await page.click("text=Pysäytä");
 			await page.waitForSelector("button:has-text('Harjoittele')");

@@ -19,7 +19,12 @@ export function pieceTextLines(piece, t, noteNames) {
 	return bars(parseMelody(piece.right)).map((bar, i) => `${t("piece.bar", { n: i + 1 })}: ${describe(bar)}${left[i] ? `; ${t("piece.leftHand")}: ${describe(left[i])}` : ""}`);
 }
 
-/** The figure caption: title, composer, key, time signature and number of bars. */
+/** Who wrote the piece. A folk tune has an origin in the reader's language, with the year or other name from the catalog. */
+export function composerName(piece, dict) {
+	return piece.folk ? dict.piece.folk[piece.folk] + (piece.composer.match(/ \(.+\)$/)?.[0] ?? "") : piece.composer;
+}
+
+/** The figure caption: title, composer (not for our own pieces), key, time signature and number of bars. */
 export function pieceCaption(piece, title, t, dict) {
-	return t("piece.figure", { title, composer: piece.composer, key: keyName(piece, dict), time: `${piece.time[0]}/${piece.time[1]}`, bars: bars(parseMelody(piece.right)).length });
+	return t(piece.original ? "piece.figureOriginal" : "piece.figure", { title, composer: composerName(piece, dict), key: keyName(piece, dict), time: `${piece.time[0]}/${piece.time[1]}`, bars: bars(parseMelody(piece.right)).length });
 }

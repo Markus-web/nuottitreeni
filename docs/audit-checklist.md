@@ -21,7 +21,8 @@ For maintainers and AI agents before a release, or whenever you want to know whe
 | Every page type, both themes, phone and desktop | `node tests/browser/shots.mjs --widths 320,1280` (full pages); `--top` or `--bottom` for the header or footer only | Clutter, unclear order, wrapping, overlap, doubled marks, text that is hard to read, anything that looks broken |
 | Note colours | `node tests/browser/shots.mjs --settings '{"noteColors":true,"fallingNotes":true}' /kappaleet/ukko-nooa/` | Bands on every white key, colours on the falling notes, names still visible |
 | A first visit | A private window: home, lesson 1, its practice | The "How to start" steps lead to a first exercise without guessing; the "How to practise" box is open the first time and closed the next |
-| Real devices | A MIDI keyboard (USB and Bluetooth), a phone, a tablet, the microphone with an acoustic piano | Connect, play, unplug (the status says so), the range warning with the keyboard size set; control keys; play-along and Listen sounding through MIDI out; key lights on a lighted keyboard; the screen staying on during a piece; full screen |
+| Small screens | `node tests/browser/shots.mjs --widths 320,390,820`, and a phone held sideways | The exercise, its buttons and the keys are visible together while practising; nothing scrolls away under the fingers |
+| Real devices | A MIDI keyboard (USB and Bluetooth), a phone (two fingers on the keys), a tablet, the microphone with an acoustic piano | Connect, play, unplug (the status says so), the range warning with the keyboard size set; control keys; play-along and Listen sounding through MIDI out; key lights on a lighted keyboard; the screen staying on during a piece; full screen |
 | Music | The bass lines and phrases by ear, a transposed piece on the instrument | They sound right; nothing needs double sharps or awkward ledger lines |
 
 ## 3. Read it
